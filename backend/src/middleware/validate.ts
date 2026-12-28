@@ -1,3 +1,5 @@
+import fs from "fs";
+
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import type { ZodTypeAny } from "zod";
 
@@ -25,6 +27,14 @@ export function validateRequest(schemas: ValidationSchemas): RequestHandler {
       }
       next();
     } catch (error) {
+      if (req.file?.path) {
+        fs.rmSync(req.file.path, { force: true });
+      }
+      if (Array.isArray(req.files)) {
+        for (const f of req.files) {
+          fs.rmSync(f.path, { force: true });
+        }
+      }
       next(error);
     }
   };

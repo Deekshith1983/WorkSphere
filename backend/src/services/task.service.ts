@@ -98,10 +98,7 @@ function getTaskOrThrow(taskId: number): TaskRow {
 function ensureTaskAccess(task: TaskRow, user: SafeUser): void {
   if (user.role === "admin") return;
   if (task.assigned_to !== user.id) {
-    throw AppError.forbidden(
-      "You do not have permission to access this task.",
-      "FORBIDDEN"
-    );
+    throw AppError.forbidden("You do not have permission to access this task.");
   }
 }
 
@@ -132,6 +129,13 @@ export const taskService = {
     );
 
     const created = formatTask(getTaskOrThrow(taskId));
+    if (created.issue_id) {
+      issueRepository.updateById(created.issue_id, {
+        assigned_to: created.assigned_to,
+        due_at: created.due_at,
+        status: "assigned",
+      });
+    }
     notificationService.dispatchSafely(
       notificationService.notifyUser(input.assigned_to, {
         type: "task_assigned",
@@ -168,17 +172,60 @@ export const taskService = {
   },
 
   listMyTasks(employeeId: number, query: MyTasksQuery) {
-    const { items, total } = taskRepository.findFiltered({
+    const taskResult = taskRepository.findFiltered({
       assignedTo: employeeId,
       priority: query.priority,
       status: query.status,
       overdue: query.overdue,
-      page: query.page,
-      limit: query.limit,
+      page: 1,
+      limit: 500,
     });
 
+    const taskItems = taskResult.items.map((t) => ({
+      ...formatTask(t),
+      item_type: "task" as const,
+    }));
+
+    // Include directly assigned issues (not converted to tasks) when no
+    // task-specific priority/status filter excludes them.
+    let issueItems: Array<Record<string, unknown>> = [];
+    if (!query.priority && !query.status) {
+      const directIssues = issueRepository.findDirectAssignedForEmployee(employeeId);
+      issueItems = directIssues
+        .map((issue) => {
+          const isOverdue =
+            issue.status !== "completed" &&
+            issue.status !== "resolved" &&
+            issue.status !== "closed" &&
+            issue.due_at !== null &&
+            new Date(issue.due_at).getTime() < Date.now();
+          return {
+            ...issue,
+            item_type: "issue" as const,
+            is_overdue: isOverdue,
+          };
+        })
+        .filter((item) =>
+          typeof query.overdue === "boolean" ? item.is_overdue === query.overdue : true
+        );
+    }
+
+    const combined = [...taskItems, ...issueItems].sort((a, b) => {
+      const aDate = new Date(
+        String((a as { due_at?: string | null; created_at?: string }).due_at ?? (a as { created_at?: string }).created_at ?? 0)
+      ).getTime();
+      const bDate = new Date(
+        String((b as { due_at?: string | null; created_at?: string }).due_at ?? (b as { created_at?: string }).created_at ?? 0)
+      ).getTime();
+      return aDate - bDate;
+    });
+
+    const total = combined.length;
+    const offset = (query.page - 1) * query.limit;
+    const items = combined.slice(offset, offset + query.limit);
+
     return {
-      items: items.map(formatTask),
+      items,
       pagination: {
         page: query.page,
         limit: query.limit,
@@ -221,6 +268,12 @@ export const taskService = {
 
     taskRepository.reassignWithUpdate(taskId, input.assigned_to, adminId, note);
     const updated = formatTask(getTaskOrThrow(taskId));
+    if (updated.issue_id) {
+      issueRepository.updateById(updated.issue_id, {
+        assigned_to: input.assigned_to,
+        status: "assigned",
+      });
+    }
     notificationService.dispatchSafely(
       notificationService.notifyUser(input.assigned_to, {
         type: "task_reassigned",
@@ -426,6 +479,20 @@ export const taskService = {
       "Task started"
     );
     const updated = formatTask(getTaskOrThrow(taskId));
+    if (updated.issue_id) {
+      issueRepository.updateById(updated.issue_id, { status: "in_progress" });
+      const linkedIssue = issueRepository.findById(updated.issue_id);
+      if (linkedIssue && linkedIssue.reported_by !== employeeId) {
+        notificationService.dispatchSafely(
+          notificationService.notifyUser(linkedIssue.reported_by, {
+            type: "issue_in_progress",
+            title: "Issue In Progress",
+            body: `Work has started on your reported issue "${linkedIssue.title}".`,
+            relatedId: linkedIssue.id,
+          })
+        );
+      }
+    }
     notificationService.dispatchSafely(
       notificationService.notifyAdmins({
         type: "task_started",
@@ -525,6 +592,20 @@ export const taskService = {
       note ?? "Work submitted for review"
     );
     const updated = formatTask(getTaskOrThrow(taskId));
+    if (updated.issue_id) {
+      issueRepository.updateById(updated.issue_id, { status: "completed" });
+      const linkedIssue = issueRepository.findById(updated.issue_id);
+      if (linkedIssue && linkedIssue.reported_by !== employeeId) {
+        notificationService.dispatchSafely(
+          notificationService.notifyUser(linkedIssue.reported_by, {
+            type: "issue_completed",
+            title: "Issue Completed",
+            body: `Your reported issue "${linkedIssue.title}" has been completed.`,
+            relatedId: linkedIssue.id,
+          })
+        );
+      }
+    }
     notificationService.dispatchSafely(
       notificationService.notifyAdmins({
         type: "task_submitted",
@@ -572,6 +653,9 @@ export const taskService = {
         adminId,
         input.note ?? "Changes requested"
       );
+      if (task.issue_id) {
+        issueRepository.updateById(task.issue_id, { status: "in_progress" });
+      }
     }
 
     const updated = formatTask(getTaskOrThrow(taskId));

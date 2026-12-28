@@ -21,4 +21,5 @@ export const env = {
     .filter(Boolean),
   FIREBASE_SERVICE_ACCOUNT_PATH: process.env.FIREBASE_SERVICE_ACCOUNT_PATH ?? "",
   FIREBASE_SERVICE_ACCOUNT_JSON: process.env.FIREBASE_SERVICE_ACCOUNT_JSON ?? "",
+  OFFICE_TIMEZONE: process.env.OFFICE_TIMEZONE ?? "Asia/Kolkata",
 };

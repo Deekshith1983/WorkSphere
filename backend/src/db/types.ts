@@ -7,7 +7,13 @@ export type TaskStatus =
   | "in_progress"
   | "submitted"
   | "approved";
-export type IssueStatus = "reported" | "assigned" | "resolved" | "closed";
+export type IssueStatus =
+  | "reported"
+  | "assigned"
+  | "in_progress"
+  | "completed"
+  | "resolved"
+  | "closed";
 export type AnnouncementTargetType = "all" | "individual";
 
 export interface UserRow {

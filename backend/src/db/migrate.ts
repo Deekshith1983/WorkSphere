@@ -31,12 +31,18 @@ export function runMigrations(): string[] {
     if (applied.has(file)) continue;
 
     const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), "utf-8");
-    const apply = db.transaction(() => {
-      db.exec(sql);
-      db.prepare("INSERT INTO schema_migrations (filename) VALUES (?)").run(file);
-    });
-
-    apply();
+    // Temporarily disable FK checks outside the transaction so table-rebuild
+    // migrations (e.g., updating a CHECK constraint) succeed safely on SQLite.
+    db.pragma("foreign_keys = OFF");
+    try {
+      const apply = db.transaction(() => {
+        db.exec(sql);
+        db.prepare("INSERT INTO schema_migrations (filename) VALUES (?)").run(file);
+      });
+      apply();
+    } finally {
+      db.pragma("foreign_keys = ON");
+    }
     newlyApplied.push(file);
   }
 
