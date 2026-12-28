@@ -10,19 +10,19 @@ Employees manage tasks, attendance, and field issues from a React Native mobile 
 |---|---|
 | Mobile | React Native, Expo (development build), TypeScript |
 | Web | React, Vite, TypeScript |
-| Backend | Flask, SQLAlchemy, SQLite, JWT |
-| Notifications | Firebase Cloud Messaging (FCM) |
-| File storage | Local server directory (relative paths stored in DB) |
-| Libraries | Axios, Zustand, React Navigation, React Router, React Hook Form, Zod |
+| Backend | Node.js, Express.js, TypeScript, SQLite (`better-sqlite3`), JWT |
+| Notifications | Firebase Cloud Messaging (`firebase-admin`) |
+| File storage | Local server directory via Multer (relative paths stored in DB) |
+| Libraries | Axios, Zustand, React Navigation, React Router, React Hook Form, Zod, `bcrypt`, `jsonwebtoken` |
 | Device features | `expo-camera`, `expo-location`, `expo-image-picker`, `expo-secure-store` |
-| Scheduled jobs | APScheduler (attendance reminders) |
+| Scheduled jobs | `node-cron` (attendance reminders) |
 
 ## Roles
 
 - **Admin / Manager (Web):** Manages employees, device resets, office settings, tasks, attendance, issues, announcements, and reports.
 - **Employee (Mobile):** Handles own tasks, daily attendance, issue reporting, notifications, and profile.
 
-There is no self-registration. Employee accounts are created with a temporary password, and the initial admin account is created via `flask --app run create-admin`.
+There is no self-registration. Employee accounts are created with a temporary password, and the initial admin account is created via a backend seed/CLI script.
 
 ## Core Features
 
@@ -36,7 +36,7 @@ There is no self-registration. Employee accounts are created with a temporary pa
 
 ```text
 WorkSphere/
-├── backend/   # Flask API, SQLAlchemy models, services, and migrations
+├── backend/   # Node.js, Express, TypeScript, SQLite API and SQL migrations
 ├── mobile/    # Expo / React Native employee app
 └── web/       # React / Vite admin console
 ```
