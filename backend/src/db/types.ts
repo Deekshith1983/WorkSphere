@@ -26,6 +26,7 @@ export interface UserRow {
   role: UserRole;
   designation: string | null;
   device_id: string | null;
+  profile_photo_path: string | null;
   is_active: number;
 }
 

@@ -20,7 +20,7 @@ The Employee Management module allows the **Admin** (web console) to create, vie
 
 No schema changes were required.
 
-- **`users`** (`id` PK, `employee_code` UNIQUE nullable, `name`, `email` UNIQUE, `phone`, `password_hash`, `role`, `designation`, `device_id`, `is_active`)
+- **`users`** (`id` PK, `employee_code` UNIQUE nullable, `name`, `email` UNIQUE, `phone`, `password_hash`, `role`, `designation`, `device_id`, `profile_photo_path`, `is_active`)
   - Only rows with `role = 'employee'` are returned or modified by Admin employee-management endpoints.
   - Because `tasks.assigned_to`, `attendance.user_id`, `issues.reported_by`, and `issues.assigned_to` reference `users.id` (immutable PK), updating an employee's name, email, phone, designation, or code preserves all historical relationships.
 - **`device_tokens`** (`id` PK, `user_id` FK → `users.id`, `fcm_token` UNIQUE)
@@ -84,6 +84,9 @@ All routes require `authenticate`. Self-service `/me` routes are registered **be
 | `PUT /api/v1/employees/:id` | `admin` | Update employee info (`employee_code`, `name`, `email`, `phone`, `designation`) |
 | `PATCH /api/v1/employees/:id/status` | `admin` | Activate or deactivate employee (`{ is_active: boolean }`) |
 | `POST /api/v1/employees/:id/reset-device` | `admin` | Clear `device_id` and stored FCM tokens |
+| `POST /api/v1/employees/me/profile-photo` | `employee` | Add or replace own profile photo (`photo`, JPEG/PNG/WebP, max 5 MB); deletes old file |
+| `DELETE /api/v1/employees/me/profile-photo` | `employee` | Delete own profile photo (`profile_photo_url` becomes `null`, UI falls back to `initials`) |
+| `GET /api/v1/files/profile-photo/:userId` | `admin` or owner | Serve protected employee profile photo |
 
 ---
 

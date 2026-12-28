@@ -6,9 +6,10 @@ Enforced strictly on the backend (no schema changes):
 - One check-in and one check-out per employee per day (`UNIQUE (user_id, date)`).
 - Required every day from the active task's `start_date` until the work is submitted (**Sundays included**).
 - Must be inside the permitted GPS geofence radius (calculated server-side via Haversine).
-- Live selfie image required for both check-in and check-out (no gallery option in mobile UI; no fingerprint check).
-- Actual timestamps are recorded by the backend server.
-- Registered device (`users.device_id`) is verified on both check-in and check-out.
+- Attendance **no longer requires or stores selfies or face comparison**. Identity is enforced via JWT authentication + registered `users.device_id` binding.
+- `location_enabled = true`, valid GPS coordinates, and server-side Haversine geofence radius checks are strictly enforced.
+- `check_in_selfie_path` and `check_out_selfie_path` remain `NULL` (legacy columns kept for schema compatibility).
+- Responses include `punctuality: "in_time" | "late" | null` alongside daily `status` (`Present`, `Incomplete`, `Absent`, `Upcoming`).
 
 ### Related Files
 
@@ -51,15 +52,9 @@ If the employee has no active task with GPS coordinates, the backend falls back 
 
 ---
 
-## 5. Live Selfie Capture Requirements
+## 5. No Attendance Selfie Storage
 
-- Uploaded as `multipart/form-data` under field name `selfie`.
-- Validates MIME type (`image/jpeg`, `image/png`, `image/webp`) and max file size (`5 MB`).
-- Saved locally under `<UPLOAD_DIR>/attendance/<uuid><ext>` with relative paths stored in `check_in_selfie_path` and `check_out_selfie_path`.
-- Orphaned files are removed immediately if validation, device, geofence, or duplicate checks fail.
-- Served securely via `GET /api/v1/files/attendance-checkin/:attendanceId` and `GET /api/v1/files/attendance-checkout/:attendanceId` (owner or `admin` only, with path-traversal protection and `X-Content-Type-Options: nosniff`).
-
-> **Note:** In-app camera capture enforces workflow discipline on mobile, but is not biometric or liveness detection.
+Attendance check-in and check-out now accept **JSON** (`{ location_enabled, latitude, longitude, device_id }`) without uploading or storing selfies and without face-matching. The `/api/v1/files/attendance-checkin/:id` and `attendance-checkout/:id` routes have been removed. Employee reference photos are stored under `users.profile_photo_path` and served via `GET /api/v1/files/profile-photo/:userId`.
 
 ---
 
@@ -136,8 +131,6 @@ Computed dynamically from `(check_out_time - check_in_time) / 3,600,000`, rounde
 | `GET /api/v1/attendance` | `admin` | List/filter all attendance records |
 | `GET /api/v1/attendance/employee/:id` | `admin` | Employee-specific attendance history |
 | `GET /api/v1/attendance/:id` | `admin` or owner | Single attendance record details |
-| `GET /api/v1/files/attendance-checkin/:id` | `admin` or owner | Protected check-in selfie |
-| `GET /api/v1/files/attendance-checkout/:id` | `admin` or owner | Protected check-out selfie |
 
 Static routes (`/my-attendance`, `/today`, `/employee/:id`) are registered before `/:id`. Employee endpoints always use `req.user.id`.
 

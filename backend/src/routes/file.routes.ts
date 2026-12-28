@@ -6,9 +6,9 @@ import { Router, type Response, type NextFunction } from "express";
 import { env } from "../config/env";
 import { authenticate } from "../middleware/auth";
 import {
-  attendanceRepository,
   issueRepository,
   taskRepository,
+  userRepository,
 } from "../repositories";
 import { AppError } from "../utils/appError";
 
@@ -38,6 +38,31 @@ function sendProtectedFile(
 
 router.use(authenticate);
 
+router.get("/profile-photo/:userId", (req, res, next) => {
+  try {
+    const userId = Number(req.params.userId);
+    if (!Number.isInteger(userId) || userId <= 0) {
+      next(AppError.badRequest("Invalid user ID.", "INVALID_ID"));
+      return;
+    }
+
+    if (req.user!.role !== "admin" && req.user!.id !== userId) {
+      next(AppError.forbidden("You do not have permission to view this photo."));
+      return;
+    }
+
+    const user = userRepository.findById(userId);
+    if (!user || !user.profile_photo_path) {
+      next(AppError.notFound("Profile photo not found.", "FILE_NOT_FOUND"));
+      return;
+    }
+
+    sendProtectedFile(user.profile_photo_path, res, next);
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get("/task/:attachmentId", (req, res, next) => {
   try {
     const attachmentId = Number(req.params.attachmentId);
@@ -64,56 +89,6 @@ router.get("/task/:attachmentId", (req, res, next) => {
     }
 
     sendProtectedFile(attachment.file_path, res, next);
-  } catch (error) {
-    next(error);
-  }
-});
-
-router.get("/attendance-checkin/:attendanceId", (req, res, next) => {
-  try {
-    const attendanceId = Number(req.params.attendanceId);
-    if (!Number.isInteger(attendanceId) || attendanceId <= 0) {
-      next(AppError.badRequest("Invalid attendance ID.", "INVALID_ID"));
-      return;
-    }
-
-    const record = attendanceRepository.findById(attendanceId);
-    if (!record || !record.check_in_selfie_path) {
-      next(AppError.notFound("Check-in selfie not found.", "FILE_NOT_FOUND"));
-      return;
-    }
-
-    if (req.user!.role !== "admin" && record.user_id !== req.user!.id) {
-      next(AppError.forbidden("You do not have permission to view this selfie."));
-      return;
-    }
-
-    sendProtectedFile(record.check_in_selfie_path, res, next);
-  } catch (error) {
-    next(error);
-  }
-});
-
-router.get("/attendance-checkout/:attendanceId", (req, res, next) => {
-  try {
-    const attendanceId = Number(req.params.attendanceId);
-    if (!Number.isInteger(attendanceId) || attendanceId <= 0) {
-      next(AppError.badRequest("Invalid attendance ID.", "INVALID_ID"));
-      return;
-    }
-
-    const record = attendanceRepository.findById(attendanceId);
-    if (!record || !record.check_out_selfie_path) {
-      next(AppError.notFound("Check-out selfie not found.", "FILE_NOT_FOUND"));
-      return;
-    }
-
-    if (req.user!.role !== "admin" && record.user_id !== req.user!.id) {
-      next(AppError.forbidden("You do not have permission to view this selfie."));
-      return;
-    }
-
-    sendProtectedFile(record.check_out_selfie_path, res, next);
   } catch (error) {
     next(error);
   }

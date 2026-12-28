@@ -2,6 +2,7 @@ import { Router } from "express";
 
 import { employeeController } from "../controllers/employee.controller";
 import { authenticate, authorizeRoles } from "../middleware/auth";
+import { profilePhotoUpload } from "../middleware/upload";
 import { validateRequest } from "../middleware/validate";
 import {
   createEmployeeSchema,
@@ -24,6 +25,17 @@ router.put(
   authorizeRoles("employee"),
   validateRequest({ body: updateMyProfileSchema }),
   employeeController.updateMe
+);
+router.post(
+  "/me/profile-photo",
+  authorizeRoles("employee"),
+  profilePhotoUpload.single("photo"),
+  employeeController.uploadMyProfilePhoto
+);
+router.delete(
+  "/me/profile-photo",
+  authorizeRoles("employee"),
+  employeeController.deleteMyProfilePhoto
 );
 
 // Admin-only employee management routes

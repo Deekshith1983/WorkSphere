@@ -53,5 +53,5 @@ export function createImageUploader(subfolder: string) {
 }
 
 export const taskImageUpload = createImageUploader("tasks");
-export const attendanceSelfieUpload = createImageUploader("attendance");
 export const issueImageUpload = createImageUploader("issues");
+export const profilePhotoUpload = createImageUploader("profiles");

@@ -76,6 +76,7 @@ Stores Admin (who also serves as manager, web console only) and Employee (mobile
 | `role` | `VARCHAR(20)` | NO | — | **CHECK** (`role IN ('admin', 'employee')`) |
 | `designation` | `VARCHAR(100)` | YES | `NULL` | — |
 | `device_id` | `VARCHAR(255)` | YES | `NULL` | Bound mobile device identifier |
+| `profile_photo_path` | `VARCHAR(500)` | YES | `NULL` | Relative path to profile photo (added in migration `003_add_profile_photo_path.sql`) |
 | `is_active` | `BOOLEAN` | NO | `1` (true) | Deactivating blocks access |
 
 **Relationships:** One-to-many with `tasks` (`assigned_to`, `created_by`), `task_updates`, `attendance`, `issues` (`reported_by`, `assigned_to`), `notifications`, `announcements`, and `device_tokens`.

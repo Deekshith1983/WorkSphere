@@ -2,7 +2,6 @@ import { Router } from "express";
 
 import { attendanceController } from "../controllers/attendance.controller";
 import { authenticate, authorizeRoles } from "../middleware/auth";
-import { attendanceSelfieUpload } from "../middleware/upload";
 import { validateRequest } from "../middleware/validate";
 import {
   attendanceActionSchema,
@@ -19,7 +18,6 @@ router.use(authenticate);
 router.post(
   "/check-in",
   authorizeRoles("employee"),
-  attendanceSelfieUpload.single("selfie"),
   validateRequest({ body: attendanceActionSchema }),
   attendanceController.checkIn
 );
@@ -27,7 +25,6 @@ router.post(
 router.post(
   "/check-out",
   authorizeRoles("employee"),
-  attendanceSelfieUpload.single("selfie"),
   validateRequest({ body: attendanceActionSchema }),
   attendanceController.checkOut
 );

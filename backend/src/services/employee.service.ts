@@ -1,9 +1,12 @@
 import crypto from "crypto";
+import fs from "fs";
+import path from "path";
 
+import { env } from "../config/env";
 import type { UserRow } from "../db/types";
 import { notificationRepository, userRepository } from "../repositories";
 import { AppError } from "../utils/appError";
-import { hashPassword } from "../utils/auth";
+import { getInitials, hashPassword } from "../utils/auth";
 import type {
   CreateEmployeeInput,
   ListEmployeesQuery,
@@ -15,12 +18,14 @@ export interface PublicEmployee {
   id: number;
   employee_code: string | null;
   name: string;
+  initials: string;
   email: string;
   phone: string | null;
   role: "employee" | "admin";
   designation: string | null;
   is_active: boolean;
   has_device_registered: boolean;
+  profile_photo_url: string | null;
 }
 
 function toPublicEmployee(user: UserRow): PublicEmployee {
@@ -28,12 +33,16 @@ function toPublicEmployee(user: UserRow): PublicEmployee {
     id: user.id,
     employee_code: user.employee_code,
     name: user.name,
+    initials: getInitials(user.name),
     email: user.email,
     phone: user.phone,
     role: user.role,
     designation: user.designation,
     is_active: user.is_active === 1,
     has_device_registered: Boolean(user.device_id),
+    profile_photo_url: user.profile_photo_path
+      ? `/api/v1/files/profile-photo/${user.id}`
+      : null,
   };
 }
 
@@ -82,6 +91,7 @@ export const employeeService = {
       role: "employee",
       designation: input.designation ?? null,
       device_id: null,
+      profile_photo_path: null,
     });
 
     const created = userRepository.findById(id)!;
@@ -163,6 +173,54 @@ export const employeeService = {
     getEmployeeOrThrow(id);
     userRepository.updateById(id, { device_id: null });
     notificationRepository.deleteAllDeviceTokensForUser(id);
+    return toPublicEmployee(userRepository.findById(id)!);
+  },
+
+  uploadProfilePhoto(id: number, file?: Express.Multer.File): PublicEmployee {
+    if (!file) {
+      throw AppError.badRequest("Please upload a profile photo.", "PHOTO_REQUIRED");
+    }
+
+    const existing = userRepository.findById(id);
+    if (!existing || existing.role !== "employee") {
+      fs.rmSync(file.path, { force: true });
+      throw AppError.notFound("Employee not found.", "EMPLOYEE_NOT_FOUND");
+    }
+
+    const oldPath = existing.profile_photo_path;
+    const relativePath = `profiles/${file.filename}`;
+    try {
+      userRepository.updateById(id, { profile_photo_path: relativePath });
+    } catch (error) {
+      fs.rmSync(file.path, { force: true });
+      throw error;
+    }
+
+    if (oldPath) {
+      const uploadRoot = path.resolve(env.UPLOAD_DIR);
+      const resolvedOld = path.resolve(uploadRoot, oldPath);
+      if (resolvedOld.startsWith(uploadRoot + path.sep)) {
+        fs.rmSync(resolvedOld, { force: true });
+      }
+    }
+
+    return toPublicEmployee(userRepository.findById(id)!);
+  },
+
+  deleteProfilePhoto(id: number): PublicEmployee {
+    const existing = getEmployeeOrThrow(id);
+    const oldPath = existing.profile_photo_path;
+
+    userRepository.updateById(id, { profile_photo_path: null });
+
+    if (oldPath) {
+      const uploadRoot = path.resolve(env.UPLOAD_DIR);
+      const resolvedOld = path.resolve(uploadRoot, oldPath);
+      if (resolvedOld.startsWith(uploadRoot + path.sep)) {
+        fs.rmSync(resolvedOld, { force: true });
+      }
+    }
+
     return toPublicEmployee(userRepository.findById(id)!);
   },
 

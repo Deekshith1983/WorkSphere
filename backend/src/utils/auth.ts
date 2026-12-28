@@ -10,12 +10,21 @@ export interface SafeUser {
   id: number;
   employee_code: string | null;
   name: string;
+  initials: string;
   email: string;
   phone: string | null;
   role: UserRole;
   designation: string | null;
   device_id: string | null;
+  profile_photo_url: string | null;
   is_active: boolean;
+}
+
+export function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "";
+  if (parts.length === 1) return parts[0][0].toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
 export interface AccessTokenPayload {
@@ -82,11 +91,15 @@ export function sanitizeUser(user: UserRow): SafeUser {
     id: user.id,
     employee_code: user.employee_code,
     name: user.name,
+    initials: getInitials(user.name),
     email: user.email,
     phone: user.phone,
     role: user.role,
     designation: user.designation,
     device_id: user.device_id,
+    profile_photo_url: user.profile_photo_path
+      ? `/api/v1/files/profile-photo/${user.id}`
+      : null,
     is_active: user.is_active === 1,
   };
 }

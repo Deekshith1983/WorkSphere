@@ -13,8 +13,7 @@ export const attendanceController = {
   checkIn: asyncHandler(async (req: Request, res: Response) => {
     const result = attendanceService.checkIn(
       req.user!.id,
-      req.body as AttendanceActionInput,
-      req.file
+      req.body as AttendanceActionInput
     );
     sendSuccess(res, result, "Check-in recorded successfully.", 201);
   }),
@@ -22,8 +21,7 @@ export const attendanceController = {
   checkOut: asyncHandler(async (req: Request, res: Response) => {
     const result = attendanceService.checkOut(
       req.user!.id,
-      req.body as AttendanceActionInput,
-      req.file
+      req.body as AttendanceActionInput
     );
     sendSuccess(res, result, "Check-out recorded successfully.");
   }),

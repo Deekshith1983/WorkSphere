@@ -1,5 +1,3 @@
-import fs from "fs";
-
 import { env } from "../config/env";
 import type { AttendanceRow } from "../db/types";
 import {
@@ -36,12 +34,15 @@ export interface AllowedSite {
   radius_m: number;
 }
 
-export interface AttendanceResponse extends Omit<AttendanceRow, "is_late"> {
+export interface AttendanceResponse
+  extends Omit<
+    AttendanceRow,
+    "is_late" | "check_in_selfie_path" | "check_out_selfie_path"
+  > {
   is_late: boolean;
+  punctuality: "late" | "in_time" | null;
   status: DailyAttendanceStatus;
   working_hours: number | null;
-  check_in_selfie_url: string | null;
-  check_out_selfie_url: string | null;
 }
 
 function todayLocal(now = new Date()): { dateStr: string; timeStr: string } {
@@ -73,17 +74,19 @@ function computeDailyStatus(
 }
 
 function formatAttendance(row: AttendanceRow): AttendanceResponse {
+  const {
+    check_in_selfie_path: _inSelfie,
+    check_out_selfie_path: _outSelfie,
+    ...rest
+  } = row;
+  const isLate = row.is_late === 1;
+
   return {
-    ...row,
-    is_late: row.is_late === 1,
+    ...rest,
+    is_late: isLate,
+    punctuality: row.check_in_time ? (isLate ? "late" : "in_time") : null,
     status: computeDailyStatus(row.user_id, row.date, row),
     working_hours: calculateWorkingHours(row),
-    check_in_selfie_url: row.check_in_selfie_path
-      ? `/api/v1/files/attendance-checkin/${row.id}`
-      : null,
-    check_out_selfie_url: row.check_out_selfie_path
-      ? `/api/v1/files/attendance-checkout/${row.id}`
-      : null,
   };
 }
 
@@ -103,12 +106,10 @@ function getAllowedSites(userId: number, dateStr: string): AllowedSite[] {
       radius_m: t.radius_m ?? defaultRadius,
     }));
 
-  // Scenario A: active task(s) with location
   if (taskSites.length > 0) {
     return taskSites;
   }
 
-  // Scenario B: fallback to office location
   if (office) {
     return [
       {
@@ -183,181 +184,146 @@ function verifyLocationWithinAllowedSites(
   );
 }
 
-function cleanupFile(file?: Express.Multer.File): void {
-  if (file?.path) {
-    fs.rmSync(file.path, { force: true });
-  }
-}
-
 export const attendanceService = {
   checkIn(
     employeeId: number,
-    input: AttendanceActionInput,
-    file?: Express.Multer.File
+    input: AttendanceActionInput
   ): AttendanceResponse & { matched_site: AllowedSite; distance_m: number } {
-    try {
-      if (!file) {
-        throw AppError.badRequest(
-          "A live check-in selfie is required.",
-          "SELFIE_REQUIRED"
-        );
-      }
-
-      if (!input.location_enabled) {
-        throw AppError.badRequest(
-          "Current location must be enabled to record attendance.",
-          "LOCATION_DISABLED"
-        );
-      }
-
-      verifyDevice(employeeId, input.device_id);
-
-      const now = new Date();
-      const { dateStr, timeStr } = todayLocal(now);
-
-      const existing = attendanceRepository.findByUserAndDate(employeeId, dateStr);
-      if (existing?.check_in_time) {
-        throw AppError.conflict(
-          "You have already checked in today.",
-          "ALREADY_CHECKED_IN"
-        );
-      }
-
-      const { site, distanceM } = verifyLocationWithinAllowedSites(
-        employeeId,
-        dateStr,
-        input.latitude,
-        input.longitude
+    if (!input.location_enabled) {
+      throw AppError.badRequest(
+        "Current location must be enabled to record attendance.",
+        "LOCATION_DISABLED"
       );
+    }
 
-      // Compute late status against office_settings.start_time in office timezone
-      const office = settingsRepository.getOfficeSettings();
-      const isLate = office
-        ? timeStringToSeconds(timeStr) > timeStringToSeconds(office.start_time)
-        : false;
+    verifyDevice(employeeId, input.device_id);
 
-      const relativePath = `attendance/${file.filename}`;
-      const recordId = existing
-        ? (attendanceRepository.updateById(existing.id, {
-            is_late: isLate ? 1 : 0,
-            check_in_time: now.toISOString(),
-            check_in_latitude: input.latitude,
-            check_in_longitude: input.longitude,
-            check_in_selfie_path: relativePath,
-          }),
-          existing.id)
-        : attendanceRepository.create({
-            user_id: employeeId,
-            date: dateStr,
-            is_late: isLate ? 1 : 0,
-            check_in_time: now.toISOString(),
-            check_in_latitude: input.latitude,
-            check_in_longitude: input.longitude,
-            check_in_selfie_path: relativePath,
-          });
+    const now = new Date();
+    const { dateStr, timeStr } = todayLocal(now);
 
-      const created = formatAttendance(attendanceRepository.findById(recordId)!);
+    const existing = attendanceRepository.findByUserAndDate(employeeId, dateStr);
+    if (existing?.check_in_time) {
+      throw AppError.conflict(
+        "You have already checked in today.",
+        "ALREADY_CHECKED_IN"
+      );
+    }
 
+    const { site, distanceM } = verifyLocationWithinAllowedSites(
+      employeeId,
+      dateStr,
+      input.latitude,
+      input.longitude
+    );
+
+    const office = settingsRepository.getOfficeSettings();
+    const isLate = office
+      ? timeStringToSeconds(timeStr) > timeStringToSeconds(office.start_time)
+      : false;
+
+    const recordId = existing
+      ? (attendanceRepository.updateById(existing.id, {
+          is_late: isLate ? 1 : 0,
+          check_in_time: now.toISOString(),
+          check_in_latitude: input.latitude,
+          check_in_longitude: input.longitude,
+          check_in_selfie_path: null,
+        }),
+        existing.id)
+      : attendanceRepository.create({
+          user_id: employeeId,
+          date: dateStr,
+          is_late: isLate ? 1 : 0,
+          check_in_time: now.toISOString(),
+          check_in_latitude: input.latitude,
+          check_in_longitude: input.longitude,
+          check_in_selfie_path: null,
+        });
+
+    const created = formatAttendance(attendanceRepository.findById(recordId)!);
+
+    notificationService.dispatchSafely(
+      notificationService.notifyUser(employeeId, {
+        type: isLate ? "attendance_late" : "attendance_checked_in",
+        title: isLate ? "Late Check-in Recorded" : "Checked In",
+        body: isLate
+          ? `Check-in recorded at ${timeStr} (Late) at ${site.label}.`
+          : `Check-in recorded at ${timeStr} at ${site.label}.`,
+        relatedId: created.id,
+      })
+    );
+
+    if (isLate) {
       notificationService.dispatchSafely(
-        notificationService.notifyUser(employeeId, {
-          type: isLate ? "attendance_late" : "attendance_checked_in",
-          title: isLate ? "Late Check-in Recorded" : "Checked In",
-          body: isLate
-            ? `Check-in recorded at ${timeStr} (Late) at ${site.label}.`
-            : `Check-in recorded at ${timeStr} at ${site.label}.`,
+        notificationService.notifyAdmins({
+          type: "attendance_late",
+          title: "Late Attendance",
+          body: `Employee #${employeeId} checked in late at ${timeStr}.`,
           relatedId: created.id,
         })
       );
-
-      if (isLate) {
-        notificationService.dispatchSafely(
-          notificationService.notifyAdmins({
-            type: "attendance_late",
-            title: "Late Attendance",
-            body: `Employee #${employeeId} checked in late at ${timeStr}.`,
-            relatedId: created.id,
-          })
-        );
-      }
-
-      return { ...created, matched_site: site, distance_m: distanceM };
-    } catch (error) {
-      cleanupFile(file);
-      throw error;
     }
+
+    return { ...created, matched_site: site, distance_m: distanceM };
   },
 
   checkOut(
     employeeId: number,
-    input: AttendanceActionInput,
-    file?: Express.Multer.File
+    input: AttendanceActionInput
   ): AttendanceResponse & { matched_site: AllowedSite; distance_m: number } {
-    try {
-      if (!file) {
-        throw AppError.badRequest(
-          "A live check-out selfie is required.",
-          "SELFIE_REQUIRED"
-        );
-      }
-
-      if (!input.location_enabled) {
-        throw AppError.badRequest(
-          "Current location must be enabled to record attendance.",
-          "LOCATION_DISABLED"
-        );
-      }
-
-      verifyDevice(employeeId, input.device_id);
-
-      const now = new Date();
-      const { dateStr, timeStr } = todayLocal(now);
-
-      const existing = attendanceRepository.findByUserAndDate(employeeId, dateStr);
-      if (!existing || !existing.check_in_time) {
-        throw AppError.conflict(
-          "You must check in before checking out.",
-          "NOT_CHECKED_IN"
-        );
-      }
-
-      if (existing.check_out_time) {
-        throw AppError.conflict(
-          "You have already checked out today.",
-          "ALREADY_CHECKED_OUT"
-        );
-      }
-
-      const { site, distanceM } = verifyLocationWithinAllowedSites(
-        employeeId,
-        dateStr,
-        input.latitude,
-        input.longitude
+    if (!input.location_enabled) {
+      throw AppError.badRequest(
+        "Current location must be enabled to record attendance.",
+        "LOCATION_DISABLED"
       );
-
-      const relativePath = `attendance/${file.filename}`;
-      attendanceRepository.updateById(existing.id, {
-        check_out_time: now.toISOString(),
-        check_out_latitude: input.latitude,
-        check_out_longitude: input.longitude,
-        check_out_selfie_path: relativePath,
-      });
-
-      const updated = formatAttendance(attendanceRepository.findById(existing.id)!);
-
-      notificationService.dispatchSafely(
-        notificationService.notifyUser(employeeId, {
-          type: "attendance_checked_out",
-          title: "Checked Out",
-          body: `Check-out recorded at ${timeStr}. Working hours: ${updated.working_hours ?? 0}h.`,
-          relatedId: updated.id,
-        })
-      );
-
-      return { ...updated, matched_site: site, distance_m: distanceM };
-    } catch (error) {
-      cleanupFile(file);
-      throw error;
     }
+
+    verifyDevice(employeeId, input.device_id);
+
+    const now = new Date();
+    const { dateStr, timeStr } = todayLocal(now);
+
+    const existing = attendanceRepository.findByUserAndDate(employeeId, dateStr);
+    if (!existing || !existing.check_in_time) {
+      throw AppError.conflict(
+        "You must check in before checking out.",
+        "NOT_CHECKED_IN"
+      );
+    }
+
+    if (existing.check_out_time) {
+      throw AppError.conflict(
+        "You have already checked out today.",
+        "ALREADY_CHECKED_OUT"
+      );
+    }
+
+    const { site, distanceM } = verifyLocationWithinAllowedSites(
+      employeeId,
+      dateStr,
+      input.latitude,
+      input.longitude
+    );
+
+    attendanceRepository.updateById(existing.id, {
+      check_out_time: now.toISOString(),
+      check_out_latitude: input.latitude,
+      check_out_longitude: input.longitude,
+      check_out_selfie_path: null,
+    });
+
+    const updated = formatAttendance(attendanceRepository.findById(existing.id)!);
+
+    notificationService.dispatchSafely(
+      notificationService.notifyUser(employeeId, {
+        type: "attendance_checked_out",
+        title: "Checked Out",
+        body: `Check-out recorded at ${timeStr}. Working hours: ${updated.working_hours ?? 0}h.`,
+        relatedId: updated.id,
+      })
+    );
+
+    return { ...updated, matched_site: site, distance_m: distanceM };
   },
 
   getToday(employeeId: number) {
@@ -402,8 +368,6 @@ export const attendanceService = {
   listAdminAttendance(query: ListAttendanceQuery) {
     const targetDate = query.date ?? todayLocal().dateStr;
 
-    // When filtering by Absent or Upcoming for a specific date, synthesize rows
-    // across active employees who have no check-in row for that date.
     if (query.status === "Absent" || query.status === "Upcoming") {
       const employees = query.user_id
         ? [userRepository.findById(query.user_id)].filter(

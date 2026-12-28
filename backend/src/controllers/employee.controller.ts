@@ -63,6 +63,16 @@ export const employeeController = {
     );
   }),
 
+  uploadMyProfilePhoto: asyncHandler(async (req: Request, res: Response) => {
+    const employee = employeeService.uploadProfilePhoto(req.user!.id, req.file);
+    sendSuccess(res, employee, "Profile photo updated successfully.");
+  }),
+
+  deleteMyProfilePhoto: asyncHandler(async (req: Request, res: Response) => {
+    const employee = employeeService.deleteProfilePhoto(req.user!.id);
+    sendSuccess(res, employee, "Profile photo deleted successfully.");
+  }),
+
   getMe: asyncHandler(async (req: Request, res: Response) => {
     const profile = employeeService.getMyProfile(req.user!.id);
     sendSuccess(res, profile, "Profile retrieved successfully.");
