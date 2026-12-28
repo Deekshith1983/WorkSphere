@@ -1,0 +1,36 @@
+# Node
+node_modules/
+dist/
+.expo/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# SQLite
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build outputs
+build/
+*.apk
+*.aab
+
+# Design references
+style-referance/
