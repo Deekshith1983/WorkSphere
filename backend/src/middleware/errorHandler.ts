@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { MulterError } from "multer";
 import { ZodError } from "zod";
 
 import { env } from "../config/env";
@@ -44,6 +45,20 @@ export function errorHandler(
   // 3. Mapped SQLite / database layer errors
   if (err instanceof DatabaseError) {
     sendError(res, err.statusCode, err.code, err.message);
+    return;
+  }
+
+  // 3.5 Multer upload errors
+  if (err instanceof MulterError) {
+    if (err.code === "LIMIT_FILE_SIZE") {
+      sendError(res, 400, "FILE_TOO_LARGE", "Uploaded file exceeds the 5 MB size limit.");
+      return;
+    }
+    if (err.code === "LIMIT_FILE_COUNT") {
+      sendError(res, 400, "TOO_MANY_FILES", "Maximum 5 images can be uploaded at once.");
+      return;
+    }
+    sendError(res, 400, "UPLOAD_ERROR", err.message);
     return;
   }
 

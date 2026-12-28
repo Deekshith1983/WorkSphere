@@ -1,0 +1,185 @@
+import crypto from "crypto";
+
+import type { UserRow } from "../db/types";
+import { notificationRepository, userRepository } from "../repositories";
+import { AppError } from "../utils/appError";
+import { hashPassword } from "../utils/auth";
+import type {
+  CreateEmployeeInput,
+  ListEmployeesQuery,
+  UpdateEmployeeInput,
+  UpdateMyProfileInput,
+} from "../validators/employee.validator";
+
+export interface PublicEmployee {
+  id: number;
+  employee_code: string | null;
+  name: string;
+  email: string;
+  phone: string | null;
+  role: "employee" | "admin";
+  designation: string | null;
+  is_active: boolean;
+  has_device_registered: boolean;
+}
+
+function toPublicEmployee(user: UserRow): PublicEmployee {
+  return {
+    id: user.id,
+    employee_code: user.employee_code,
+    name: user.name,
+    email: user.email,
+    phone: user.phone,
+    role: user.role,
+    designation: user.designation,
+    is_active: user.is_active === 1,
+    has_device_registered: Boolean(user.device_id),
+  };
+}
+
+function generateTemporaryPassword(): string {
+  // 12-char alphanumeric temporary password for initial employee onboarding
+  return crypto.randomBytes(9).toString("base64url");
+}
+
+function getEmployeeOrThrow(id: number): UserRow {
+  const user = userRepository.findById(id);
+  if (!user || user.role !== "employee") {
+    throw AppError.notFound("Employee not found.", "EMPLOYEE_NOT_FOUND");
+  }
+  return user;
+}
+
+export const employeeService = {
+  async createEmployee(input: CreateEmployeeInput): Promise<{
+    employee: PublicEmployee;
+    temporary_password: string;
+    password_change_notice: string;
+  }> {
+    if (userRepository.existsByEmail(input.email)) {
+      throw AppError.conflict(
+        "An account with this email already exists.",
+        "EMAIL_ALREADY_EXISTS"
+      );
+    }
+
+    if (userRepository.existsByEmployeeCode(input.employee_code)) {
+      throw AppError.conflict(
+        "An employee with this employee code already exists.",
+        "EMPLOYEE_CODE_EXISTS"
+      );
+    }
+
+    const tempPassword = input.password ?? generateTemporaryPassword();
+    const passwordHash = await hashPassword(tempPassword);
+
+    const id = userRepository.create({
+      employee_code: input.employee_code,
+      name: input.name,
+      email: input.email,
+      phone: input.phone ?? null,
+      password_hash: passwordHash,
+      role: "employee",
+      designation: input.designation ?? null,
+      device_id: null,
+    });
+
+    const created = userRepository.findById(id)!;
+
+    return {
+      employee: toPublicEmployee(created),
+      temporary_password: tempPassword,
+      password_change_notice:
+        "Share this temporary password securely with the employee. They should change it after logging in via POST /api/v1/auth/change-password.",
+    };
+  },
+
+  listEmployees(query: ListEmployeesQuery): {
+    items: PublicEmployee[];
+    pagination: {
+      page: number;
+      limit: number;
+      total: number;
+      total_pages: number;
+    };
+  } {
+    const { items, total } = userRepository.findEmployeesPaginated({
+      search: query.search,
+      designation: query.designation,
+      isActive: query.is_active,
+      sortBy: query.sort_by,
+      sortOrder: query.sort_order,
+      page: query.page,
+      limit: query.limit,
+    });
+
+    return {
+      items: items.map(toPublicEmployee),
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        total_pages: Math.max(1, Math.ceil(total / query.limit)),
+      },
+    };
+  },
+
+  getEmployeeById(id: number): PublicEmployee {
+    return toPublicEmployee(getEmployeeOrThrow(id));
+  },
+
+  updateEmployee(id: number, input: UpdateEmployeeInput): PublicEmployee {
+    const existing = getEmployeeOrThrow(id);
+
+    if (input.email && input.email !== existing.email) {
+      if (userRepository.existsByEmail(input.email)) {
+        throw AppError.conflict(
+          "An account with this email already exists.",
+          "EMAIL_ALREADY_EXISTS"
+        );
+      }
+    }
+
+    if (input.employee_code && input.employee_code !== existing.employee_code) {
+      if (userRepository.existsByEmployeeCode(input.employee_code)) {
+        throw AppError.conflict(
+          "An employee with this employee code already exists.",
+          "EMPLOYEE_CODE_EXISTS"
+        );
+      }
+    }
+
+    userRepository.updateById(id, input);
+    return toPublicEmployee(userRepository.findById(id)!);
+  },
+
+  updateEmployeeStatus(id: number, isActive: boolean): PublicEmployee {
+    getEmployeeOrThrow(id);
+    userRepository.updateById(id, { is_active: isActive ? 1 : 0 });
+    return toPublicEmployee(userRepository.findById(id)!);
+  },
+
+  resetEmployeeDevice(id: number): PublicEmployee {
+    getEmployeeOrThrow(id);
+    userRepository.updateById(id, { device_id: null });
+    notificationRepository.deleteAllDeviceTokensForUser(id);
+    return toPublicEmployee(userRepository.findById(id)!);
+  },
+
+  getMyProfile(userId: number): PublicEmployee {
+    const user = userRepository.findById(userId);
+    if (!user) {
+      throw AppError.notFound("Employee profile not found.", "EMPLOYEE_NOT_FOUND");
+    }
+    return toPublicEmployee(user);
+  },
+
+  updateMyProfile(userId: number, input: UpdateMyProfileInput): PublicEmployee {
+    const user = userRepository.findById(userId);
+    if (!user) {
+      throw AppError.notFound("Employee profile not found.", "EMPLOYEE_NOT_FOUND");
+    }
+    userRepository.updateById(userId, input);
+    return toPublicEmployee(userRepository.findById(userId)!);
+  },
+};
