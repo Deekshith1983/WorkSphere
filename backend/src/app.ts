@@ -1,43 +1,51 @@
 import cors from "cors";
-import express, { NextFunction, Request, Response } from "express";
+import express from "express";
 
-import { db } from "./db";
+import { env } from "./config/env";
+import { checkContentType } from "./middleware/contentType";
+import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
+import { requestLogger } from "./middleware/requestLogger";
+import { securityHeaders } from "./middleware/securityHeaders";
+import apiRouter from "./routes";
 
 const app = express();
 
-app.use(cors());
-app.use(express.json());
+// Hide Express signature header
+app.disable("x-powered-by");
 
-app.get("/api/v1/health", (_req: Request, res: Response, next: NextFunction) => {
-  try {
-    db.prepare("SELECT 1").get();
-    res.json({
-      status: "ok",
-      service: "worksphere-backend",
-      database: "connected",
-    });
-  } catch (error) {
-    next(error);
-  }
-});
-
-app.use((_req: Request, res: Response) => {
-  res.status(404).json({
-    error: {
-      code: "NOT_FOUND",
-      message: "Route not found",
+// Global security, logging, and CORS middleware
+app.use(securityHeaders);
+app.use(requestLogger);
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests with no Origin header (React Native, curl, server-to-server)
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      if (env.CORS_ORIGINS.length === 0 || env.CORS_ORIGINS.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
     },
-  });
-});
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
 
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-  console.error(err);
-  res.status(500).json({
-    error: {
-      code: "INTERNAL_ERROR",
-      message: "Internal server error",
-    },
-  });
-});
+// Content-type check and bounded body parsers
+app.use(checkContentType);
+app.use(express.json({ limit: env.JSON_BODY_LIMIT }));
+app.use(express.urlencoded({ extended: true, limit: env.JSON_BODY_LIMIT }));
+
+// Versioned API routes
+app.use("/api/v1", apiRouter);
+
+// 404 and centralized error handling
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 export default app;
