@@ -138,6 +138,29 @@ const styles = StyleSheet.create({
   card: {
     marginBottom: spacing.xs,
   },
+  originRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: spacing.xs + 2,
+  },
+  originPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.full,
+  },
+  originIssue: {
+    backgroundColor: colors.warningBg,
+  },
+  originRegular: {
+    backgroundColor: "#ECFDF5",
+  },
+  originSub: {
+    marginTop: spacing.xs,
+    fontStyle: "italic",
+  },
   topRow: {
     flexDirection: "row",
     alignItems: "center",

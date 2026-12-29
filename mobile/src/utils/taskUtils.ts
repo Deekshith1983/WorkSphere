@@ -116,6 +116,7 @@ export function getDisplayTaskStatus(
 ): {
   status:
     | "assigned"
+    | "accepted"
     | "in_progress"
     | "rejection_review"
     | "in_review"
@@ -138,6 +139,7 @@ export function getDisplayTaskStatus(
     case "assigned":
       return { status: "assigned", label: "Assigned", isOverdue: showOverdue };
     case "accepted":
+      return { status: "accepted", label: "Accepted", isOverdue: showOverdue };
     case "in_progress":
       return {
         status: "in_progress",

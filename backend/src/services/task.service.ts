@@ -70,6 +70,36 @@ function formatTask(task: TaskRow): TaskResponse {
   };
 }
 
+function getOriginalIssueSummary(issueId: number | null) {
+  if (!issueId) return null;
+  const issue = issueRepository.findById(issueId);
+  if (!issue) return null;
+  return {
+    id: issue.id,
+    title: issue.title,
+    status: issue.status,
+  };
+}
+
+function getOriginalIssueDetails(issueId: number | null) {
+  if (!issueId) return null;
+  const issue = issueRepository.findById(issueId);
+  if (!issue) return null;
+  return {
+    id: issue.id,
+    title: issue.title,
+    description: issue.description,
+    latitude: issue.latitude,
+    longitude: issue.longitude,
+    status: issue.status,
+    created_at: issue.created_at,
+    attachments: issueRepository.findAttachments(issue.id).map((att) => ({
+      ...att,
+      url: `/api/v1/files/issue/${att.id}`,
+    })),
+  };
+}
+
 function formatAttachment(att: TaskAttachmentRow): AttachmentResponse {
   return {
     ...att,
@@ -252,6 +282,8 @@ export const taskService = {
     const taskItems = taskResult.items.map((t) => ({
       ...formatTask(t),
       item_type: "task" as const,
+      origin: t.issue_id ? ("issue" as const) : ("task" as const),
+      original_issue: getOriginalIssueSummary(t.issue_id),
     }));
 
     // Include directly assigned issues (not converted to tasks) when no
@@ -337,6 +369,8 @@ export const taskService = {
 
     return {
       ...formatTask(task),
+      origin: task.issue_id ? ("issue" as const) : ("task" as const),
+      original_issue: getOriginalIssueDetails(task.issue_id),
       updates,
       attachments: taskRepository.findAttachments(taskId).map(formatAttachment),
       rejection_summary: {

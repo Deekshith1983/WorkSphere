@@ -1,19 +1,30 @@
+import path from "path";
+
 import dotenv from "dotenv";
 
-dotenv.config();
+// Resolve relative to the backend root directory (works for both src/config and dist/config)
+const BACKEND_ROOT = path.resolve(__dirname, "../..");
+
+dotenv.config({ path: path.resolve(BACKEND_ROOT, ".env") });
 
 const rawOrigins = process.env.CORS_ORIGINS ?? "";
+
+function resolveFromBackendRoot(rawPath: string): string {
+  return path.isAbsolute(rawPath) ? rawPath : path.resolve(BACKEND_ROOT, rawPath);
+}
 
 export const env = {
   PORT: Number(process.env.PORT ?? 3000),
   NODE_ENV: process.env.NODE_ENV ?? "development",
-  DATABASE_PATH: process.env.DATABASE_PATH ?? "data/worksphere.db",
+  DATABASE_PATH: resolveFromBackendRoot(
+    process.env.DATABASE_PATH ?? "data/worksphere.db"
+  ),
   JWT_SECRET: process.env.JWT_SECRET ?? "dev-jwt-secret-change-in-production",
   JWT_REFRESH_SECRET:
     process.env.JWT_REFRESH_SECRET ?? "dev-refresh-secret-change-in-production",
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN ?? "1d",
   BCRYPT_SALT_ROUNDS: Number(process.env.BCRYPT_SALT_ROUNDS ?? 10),
-  UPLOAD_DIR: process.env.UPLOAD_DIR ?? "uploads",
+  UPLOAD_DIR: resolveFromBackendRoot(process.env.UPLOAD_DIR ?? "uploads"),
   JSON_BODY_LIMIT: process.env.JSON_BODY_LIMIT ?? "1mb",
   CORS_ORIGINS: rawOrigins
     .split(",")

@@ -43,6 +43,7 @@ const FULL_SCREEN_TASK_ROUTES = new Set([
   "TaskSubmission",
   "RejectionRequest",
 ]);
+const FULL_SCREEN_ISSUE_ROUTES = new Set(["ReportIssue"]);
 
 function createSwipeableTab<T extends keyof MainTabParamList>(
   tabName: T,
@@ -170,7 +171,14 @@ export function MainTabNavigator() {
       <Tab.Screen
         name="IssuesTab"
         component={SwipeableIssues}
-        options={{ tabBarLabel: "Issues" }}
+        options={({ route }) => {
+          const focusedRoute = getFocusedRouteNameFromRoute(route) ?? "MyIssues";
+          const hideBar = FULL_SCREEN_ISSUE_ROUTES.has(focusedRoute);
+          return {
+            tabBarLabel: "Issues",
+            tabBarStyle: hideBar ? { display: "none" } : baseTabBarStyle,
+          };
+        }}
       />
       <Tab.Screen
         name="ProfileTab"

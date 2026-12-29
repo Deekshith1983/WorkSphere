@@ -38,3 +38,6 @@ style-referance/
 # Firebase credentials
 firebase-service-account.json
 *-firebase-adminsdk-*.json
+
+
+uploads/

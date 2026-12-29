@@ -11,9 +11,31 @@ export type TaskStatus =
   | "submitted"
   | "approved";
 
+export interface OriginalIssueSummary {
+  id: number;
+  title: string;
+  status: string;
+}
+
+export interface OriginalIssueDetails extends OriginalIssueSummary {
+  description: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  created_at: string;
+  attachments: Array<{
+    id: number;
+    issue_id: number;
+    file_path: string;
+    uploaded_at: string;
+    url: string;
+  }>;
+}
+
 export interface MyTaskItem {
   id: number;
   item_type: "task" | "issue";
+  origin?: "task" | "issue";
+  original_issue?: OriginalIssueSummary | null;
   title: string;
   description: string | null;
   assigned_to: number | null;
@@ -67,6 +89,8 @@ export interface RejectionSummary {
 
 export interface TaskDetailsResponse {
   id: number;
+  origin?: "task" | "issue";
+  original_issue?: OriginalIssueDetails | null;
   title: string;
   description: string | null;
   assigned_to: number | null;
