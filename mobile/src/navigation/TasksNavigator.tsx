@@ -13,6 +13,7 @@ const Stack = createNativeStackNavigator<TasksStackParamList>();
 export function TasksNavigator() {
   return (
     <Stack.Navigator
+      initialRouteName="MyTasks"
       screenOptions={{
         headerShown: false,
         freezeOnBlur: true,

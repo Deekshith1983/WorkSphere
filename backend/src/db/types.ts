@@ -27,6 +27,7 @@ export interface UserRow {
   designation: string | null;
   device_id: string | null;
   profile_photo_path: string | null;
+  must_change_password: number;
   is_active: number;
 }
 

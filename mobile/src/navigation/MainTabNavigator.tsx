@@ -38,6 +38,11 @@ const TAB_ROOT_ROUTE: Record<keyof MainTabParamList, string> = {
 };
 
 const FULL_SCREEN_ATTENDANCE_ROUTES = new Set(["CheckIn", "CheckOut"]);
+const FULL_SCREEN_TASK_ROUTES = new Set([
+  "TaskProgress",
+  "TaskSubmission",
+  "RejectionRequest",
+]);
 
 function createSwipeableTab<T extends keyof MainTabParamList>(
   tabName: T,
@@ -112,6 +117,8 @@ export function MainTabNavigator() {
           headerShown: false,
           lazy: true,
           freezeOnBlur: true,
+          popToTopOnBlur: true,
+          tabBarHideOnKeyboard: true,
           animation: "none",
           tabBarActiveTintColor: colors.teal,
           tabBarInactiveTintColor: colors.muted,
@@ -139,7 +146,14 @@ export function MainTabNavigator() {
       <Tab.Screen
         name="TasksTab"
         component={SwipeableTasks}
-        options={{ tabBarLabel: "My Tasks" }}
+        options={({ route }) => {
+          const focusedRoute = getFocusedRouteNameFromRoute(route) ?? "MyTasks";
+          const hideBar = FULL_SCREEN_TASK_ROUTES.has(focusedRoute);
+          return {
+            tabBarLabel: "My Tasks",
+            tabBarStyle: hideBar ? { display: "none" } : baseTabBarStyle,
+          };
+        }}
       />
       <Tab.Screen
         name="AttendanceTab"

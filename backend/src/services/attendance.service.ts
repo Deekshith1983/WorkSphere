@@ -19,11 +19,7 @@ import type {
 } from "../validators/attendance.validator";
 import { notificationService } from "./notification.service";
 
-export type DailyAttendanceStatus =
-  | "Present"
-  | "Incomplete"
-  | "Absent"
-  | "Upcoming";
+export type DailyAttendanceStatus = "Present" | "Absent";
 
 export interface AllowedSite {
   source: "task" | "office";
@@ -60,17 +56,12 @@ function calculateWorkingHours(row: AttendanceRow): number | null {
 }
 
 function computeDailyStatus(
-  userId: number,
-  dateStr: string,
+  _userId: number,
+  _dateStr: string,
   row?: AttendanceRow,
-  todayStr = todayLocal().dateStr
+  _todayStr = todayLocal().dateStr
 ): DailyAttendanceStatus {
-  if (row?.check_in_time && row?.check_out_time) return "Present";
-  if (row?.check_in_time && !row?.check_out_time) return "Incomplete";
-  if (dateStr > todayStr) return "Upcoming";
-
-  const activeTasks = attendanceRepository.findActiveTasksForDate(userId, dateStr);
-  return activeTasks.length > 0 ? "Absent" : "Upcoming";
+  return row?.check_in_time ? "Present" : "Absent";
 }
 
 function formatAttendance(row: AttendanceRow): AttendanceResponse {

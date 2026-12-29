@@ -22,15 +22,14 @@ export const authController = {
   }),
 
   changePassword: asyncHandler(async (req: Request, res: Response) => {
-    await authService.changePassword(
+    const result = await authService.changePassword(
       req.user!.id,
       req.tokenJti,
       req.body as ChangePasswordInput
     );
-    sendSuccess(
-      res,
-      null,
-      "Password changed successfully. Please log in again."
-    );
+    const message = result.access_token
+      ? "Password updated successfully. Welcome to WorkSphere."
+      : "Password changed successfully. Please log in again.";
+    sendSuccess(res, result, message);
   }),
 };

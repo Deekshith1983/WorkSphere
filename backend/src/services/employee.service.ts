@@ -26,6 +26,7 @@ export interface PublicEmployee {
   is_active: boolean;
   has_device_registered: boolean;
   profile_photo_url: string | null;
+  must_change_password: boolean;
 }
 
 function toPublicEmployee(user: UserRow): PublicEmployee {
@@ -43,6 +44,7 @@ function toPublicEmployee(user: UserRow): PublicEmployee {
     profile_photo_url: user.profile_photo_path
       ? `/api/v1/files/profile-photo/${user.id}`
       : null,
+    must_change_password: user.must_change_password === 1,
   };
 }
 
@@ -92,6 +94,7 @@ export const employeeService = {
       designation: input.designation ?? null,
       device_id: null,
       profile_photo_path: null,
+      must_change_password: 1,
     });
 
     const created = userRepository.findById(id)!;

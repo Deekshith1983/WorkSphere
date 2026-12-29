@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppButton, AppCard, AppHeader, AppText } from "../../../components";
 import type { ProfileStackParamList } from "../../../navigation/navigationTypes";
+import { useAuthStore } from "../../../store/authStore";
 import { colors, radius, sizes, spacing } from "../../../theme";
 
 type Props = NativeStackScreenProps<ProfileStackParamList, "Profile">;
@@ -31,10 +32,22 @@ function DetailRow({
 }
 
 export function ProfileScreen({ navigation }: Props) {
+  const user = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
+  const isSubmitting = useAuthStore((s) => s.isSubmitting);
+
+  const employeeCode = user?.employee_code ?? "—";
+  const designation = user?.designation ?? "Employee";
+  const fullName = user?.name ?? "WorkSphere Employee";
+  const initials = user?.initials ?? "WS";
+  const phone = user?.phone ?? "Not set";
+  const email = user?.email ?? "—";
+  const statusLabel = user?.is_active === false ? "Inactive" : "Active";
+
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <AppHeader
-        subtitle="Employee ID · WS-1042"
+        subtitle={`Employee ID · ${employeeCode}`}
         title="Profile"
         showNotifications
         unreadCount={2}
@@ -49,20 +62,20 @@ export function ProfileScreen({ navigation }: Props) {
             <View style={styles.identityRow}>
               <View style={styles.avatar}>
                 <AppText variant="h2" color="onInk">
-                  AM
+                  {initials}
                 </AppText>
               </View>
               <View style={styles.identityText}>
                 <AppText variant="h2" color="onInk">
-                  Arjun Mehta
+                  {fullName}
                 </AppText>
                 <AppText variant="bodySm" color="onInkMuted">
-                  Field Technician
+                  {designation}
                 </AppText>
                 <View style={styles.activeRow}>
                   <View style={styles.activeDot} />
                   <AppText variant="caption" color="mint">
-                    Active ·
+                    {statusLabel}
                   </AppText>
                 </View>
               </View>
@@ -74,9 +87,9 @@ export function ProfileScreen({ navigation }: Props) {
             <AppText variant="title" color="text" style={styles.cardHeading}>
               Job details
             </AppText>
-            <DetailRow label="Employee code" value="WS-1042" />
-            <DetailRow label="Designation" value="Field Technician" />
-            <DetailRow label="Account status" value="Active" last />
+            <DetailRow label="Employee code" value={employeeCode} />
+            <DetailRow label="Designation" value={designation} />
+            <DetailRow label="Account status" value={statusLabel} last />
           </AppCard>
 
         {/* Personal & Contact */}
@@ -100,8 +113,8 @@ export function ProfileScreen({ navigation }: Props) {
                 }
               />
             </View>
-            <DetailRow label="Phone" value="9876543210" />
-            <DetailRow label="Email" value="arjun.mehta@worksphere.io" last />
+            <DetailRow label="Phone" value={phone} />
+            <DetailRow label="Email" value={email} last />
           </AppCard>
 
         {/* Account Actions */}
@@ -122,7 +135,11 @@ export function ProfileScreen({ navigation }: Props) {
               <AppButton
                 title="Log out"
                 variant="danger"
-                onPress={() => {}}
+                loading={isSubmitting}
+                disabled={isSubmitting}
+                onPress={() => {
+                  void logout();
+                }}
                 leftIcon={
                   <Ionicons
                     name="log-out-outline"

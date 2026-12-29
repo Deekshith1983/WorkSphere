@@ -1,211 +1,241 @@
-import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
-  AppCard,
   AppHeader,
   AppText,
-  PriorityBadge,
-  StatusBadge,
-  StepDots,
-  type PriorityLevel,
-  type WorkSphereStatus,
+  EmptyState,
+  ErrorState,
 } from "../../../components";
 import type { TasksStackParamList } from "../../../navigation/navigationTypes";
-import { colors, radius, spacing } from "../../../theme";
+import { isApiError } from "../../../services/apiError";
+import { taskService, type MyTaskItem } from "../../../services/taskService";
+import { colors, spacing } from "../../../theme";
+import {
+  getTaskGroup,
+  type TaskFilterKey,
+  type TaskGroupKey,
+} from "../../../utils/taskUtils";
+import { LoadingOverlay } from "../components/LoadingOverlay";
+import { TaskCard } from "../components/TaskCard";
+import {
+  TaskFilterChips,
+  type TaskFilterOption,
+} from "../components/TaskFilterChips";
 
 type Props = NativeStackScreenProps<TasksStackParamList, "MyTasks">;
-type FilterKey = "all" | "overdue" | "in_progress" | "assigned";
 
-interface PreviewTaskItem {
-  id: number;
-  itemType: "task" | "issue";
-  group: "Overdue" | "Today" | "Later";
-  title: string;
-  location: string;
-  dueLabel: string;
-  status: WorkSphereStatus;
-  priority: PriorityLevel;
-  accent: string;
-  stepsDone: number;
-}
+const GROUP_ORDER: TaskGroupKey[] = ["Overdue", "Today", "Later", "Completed"];
 
-const PREVIEW_ITEMS: PreviewTaskItem[] = [
-  {
-    id: 101,
-    itemType: "task",
-    group: "Overdue",
-    title: "Generator Oil Level Check",
-    location: "North Yard Depot",
-    dueLabel: "27 Dec, 6:00 PM",
-    status: "overdue",
-    priority: "High",
-    accent: colors.danger,
-    stepsDone: 2,
-  },
-  {
-    id: 102,
-    itemType: "task",
-    group: "Today",
-    title: "HVAC Compressor Inspection",
-    location: "Sector 4 Substation",
-    dueLabel: "Today, 4:00 PM",
-    status: "in_progress",
-    priority: "High",
-    accent: colors.info,
-    stepsDone: 2,
-  },
-  {
-    id: 103,
-    itemType: "issue",
-    group: "Today",
-    title: "Coolant Valve Leak (Issue)",
-    location: "East Grid Annex",
-    dueLabel: "Today, 6:30 PM",
-    status: "assigned",
-    priority: "Medium",
-    accent: colors.warning,
-    stepsDone: 1,
-  },
-  {
-    id: 104,
-    itemType: "task",
-    group: "Later",
-    title: "Panel Breaker Calibration",
-    location: "West Wing Plant",
-    dueLabel: "30 Dec, 5:00 PM",
-    status: "assigned",
-    priority: "Low",
-    accent: colors.teal,
-    stepsDone: 0,
-  },
-];
+export function MyTasksScreen({ navigation, route }: Props) {
+  const [items, setItems] = useState<MyTaskItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<TaskFilterKey>("all");
 
-const FILTERS: Array<{ key: FilterKey; label: string }> = [
-  { key: "all", label: "All (4)" },
-  { key: "overdue", label: "Overdue (1)" },
-  { key: "in_progress", label: "In progress (1)" },
-  { key: "assigned", label: "Assigned (2)" },
-];
+  // Apply filter param when navigated from Dashboard pills
+  useEffect(() => {
+    const params = route.params;
+    if (!params) return;
+    if (params.overdueOnly) {
+      setFilter("overdue");
+    } else if (
+      params.statusFilter === "assigned" ||
+      params.statusFilter === "accepted" ||
+      params.statusFilter === "in_progress" ||
+      params.statusFilter === "submitted" ||
+      params.statusFilter === "approved"
+    ) {
+      setFilter(params.statusFilter);
+    }
+  }, [route.params]);
 
-export function MyTasksScreen({ navigation }: Props) {
-  const [filter, setFilter] = useState<FilterKey>("all");
+  const loadTasks = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+    setError(null);
 
-  const filtered =
-    filter === "all"
-      ? PREVIEW_ITEMS
-      : PREVIEW_ITEMS.filter((item) => item.status === filter);
+    try {
+      const res = await taskService.getMyTasks({ page: 1, limit: 100 });
+      setItems(res.data.items);
+    } catch (err) {
+      setError(
+        isApiError(err) ? err.message : "Unable to load your tasks right now."
+      );
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
-  const groups: Array<"Overdue" | "Today" | "Later"> = ["Overdue", "Today", "Later"];
+  useFocusEffect(
+    useCallback(() => {
+      void loadTasks(false);
+    }, [loadTasks])
+  );
+
+  // Derived counts respecting backend rules (submitted & approved are never overdue)
+  const filterOptions: TaskFilterOption[] = useMemo(() => {
+    let assigned = 0;
+    let accepted = 0;
+    let inProgress = 0;
+    let submitted = 0;
+    let approved = 0;
+    let overdue = 0;
+
+    for (const item of items) {
+      if (item.status === "assigned") assigned += 1;
+      else if (item.status === "accepted") accepted += 1;
+      else if (item.status === "in_progress") inProgress += 1;
+      else if (item.status === "submitted") submitted += 1;
+      else if (item.status === "approved") approved += 1;
+
+      if (
+        item.is_overdue &&
+        item.status !== "submitted" &&
+        item.status !== "approved"
+      ) {
+        overdue += 1;
+      }
+    }
+
+    return [
+      { key: "all", label: "All", count: items.length },
+      { key: "assigned", label: "Assigned", count: assigned },
+      { key: "accepted", label: "Accepted", count: accepted },
+      { key: "in_progress", label: "In Progress", count: inProgress },
+      { key: "submitted", label: "Submitted", count: submitted },
+      { key: "approved", label: "Approved", count: approved },
+      { key: "overdue", label: "Overdue", count: overdue },
+    ];
+  }, [items]);
+
+  const filteredItems = useMemo(() => {
+    if (filter === "all") return items;
+    if (filter === "overdue") {
+      return items.filter(
+        (item) =>
+          item.is_overdue &&
+          item.status !== "submitted" &&
+          item.status !== "approved"
+      );
+    }
+    return items.filter((item) => item.status === filter);
+  }, [items, filter]);
+
+  const groupedSections = useMemo(() => {
+    return GROUP_ORDER.map((group) => ({
+      group,
+      data: filteredItems.filter(
+        (item) => getTaskGroup(item.due_at, item.status, item.is_overdue) === group
+      ),
+    })).filter((s) => s.data.length > 0);
+  }, [filteredItems]);
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <AppHeader
-        subtitle={`${PREVIEW_ITEMS.length} assigned items`}
+        subtitle={`${items.length} ${items.length === 1 ? "assigned item" : "assigned items"}`}
         title="My Tasks"
         showNotifications
-        unreadCount={2}
       />
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filterRow}
-        style={styles.filterScroll}
-      >
-        {FILTERS.map((f) => {
-          const active = filter === f.key;
-          return (
-            <Pressable
-              key={f.key}
-              onPress={() => setFilter(f.key)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              style={[
-                styles.chip,
-                active ? styles.chipActive : styles.chipIdle,
-              ]}
-            >
-              <AppText
-                variant="caption"
-                weight="600"
-                color={active ? "teal" : "muted"}
-              >
-                {f.label}
-              </AppText>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <TaskFilterChips
+        options={filterOptions}
+        selected={filter}
+        onSelect={setFilter}
+      />
 
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-      >
-        {groups.map((group) => {
-          const items = filtered.filter((i) => i.group === group);
-          if (items.length === 0) return null;
+      <View style={styles.contentWrap}>
+        <LoadingOverlay visible={loading && !refreshing} message="Loading tasks..." />
 
-          return (
-            <View key={group} style={styles.group}>
-              <View style={styles.groupHeader}>
-                <AppText
-                  variant="subtitle"
-                  weight="700"
-                  color={group === "Overdue" ? "danger" : "text"}
-                >
-                  {group}
-                </AppText>
-                <AppText variant="caption" color="muted" tabularNums>
-                  {items.length} {items.length === 1 ? "item" : "items"}
-                </AppText>
-              </View>
-
-              {items.map((item) => (
-                <AppCard
-                  key={`${item.itemType}-${item.id}`}
-                  variant="elevated"
-                  accentColor={item.accent}
-                  onPress={() =>
-                    navigation.navigate("TaskDetails", {
-                      taskId: item.id,
-                      itemType: item.itemType,
-                    })
-                  }
-                  style={styles.card}
-                >
-                  <View style={styles.rowBetween}>
-                    <View style={styles.badges}>
-                      <StatusBadge status={item.status} />
-                      <PriorityBadge priority={item.priority} />
-                    </View>
-                    <AppText variant="caption" color="muted" tabularNums>
-                      {item.dueLabel}
-                    </AppText>
-                  </View>
-
-                  <AppText variant="subtitle" weight="700" color="text" style={styles.title}>
-                    {item.title}
-                  </AppText>
-
-                  <View style={styles.bottomRow}>
-                    <View style={styles.locRow}>
-                      <Ionicons name="location-outline" size={14} color={colors.muted} />
-                      <AppText variant="caption" color="muted">
-                        {item.location}
+        {error && !loading ? (
+          <ErrorState
+            message={error}
+            onRetry={() => {
+              void loadTasks(false);
+            }}
+          />
+        ) : !loading && filteredItems.length === 0 ? (
+          <EmptyState
+            title={
+              items.length === 0
+                ? "No tasks assigned"
+                : "No matching tasks"
+            }
+            message={
+              items.length === 0
+                ? "Tasks assigned to you by your manager will appear here."
+                : `There are no tasks under the "${filterOptions.find((f) => f.key === filter)?.label ?? filter}" filter.`
+            }
+            actionTitle={filter !== "all" ? "Show all tasks" : undefined}
+            onAction={filter !== "all" ? () => setFilter("all") : undefined}
+          />
+        ) : (
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => {
+                  void loadTasks(true);
+                }}
+                tintColor={colors.teal}
+                colors={[colors.teal]}
+              />
+            }
+          >
+            {filter === "all"
+              ? groupedSections.map((section) => (
+                  <View key={section.group} style={styles.group}>
+                    <View style={styles.groupHeader}>
+                      <AppText
+                        variant="subtitle"
+                        weight="700"
+                        color={section.group === "Overdue" ? "danger" : "text"}
+                      >
+                        {section.group}
+                      </AppText>
+                      <AppText variant="caption" color="muted" tabularNums>
+                        {section.data.length}{" "}
+                        {section.data.length === 1 ? "item" : "items"}
                       </AppText>
                     </View>
-                    <StepDots total={3} completed={item.stepsDone} activeColor={item.accent} />
+
+                    {section.data.map((item) => (
+                      <TaskCard
+                        key={`${item.item_type}-${item.id}`}
+                        item={item}
+                        onPress={() =>
+                          navigation.navigate("TaskDetails", {
+                            taskId: item.id,
+                            itemType: item.item_type,
+                          })
+                        }
+                      />
+                    ))}
                   </View>
-                </AppCard>
-              ))}
-            </View>
-          );
-        })}
-      </ScrollView>
+                ))
+              : filteredItems.map((item) => (
+                  <TaskCard
+                    key={`${item.item_type}-${item.id}`}
+                    item={item}
+                    onPress={() =>
+                      navigation.navigate("TaskDetails", {
+                        taskId: item.id,
+                        itemType: item.item_type,
+                      })
+                    }
+                  />
+                ))}
+          </ScrollView>
+        )}
+      </View>
     </SafeAreaView>
   );
 }
@@ -215,27 +245,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.canvas,
   },
-  filterScroll: {
-    flexGrow: 0,
-  },
-  filterRow: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-    gap: spacing.sm,
-  },
-  chip: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.full,
-    borderWidth: 1,
-  },
-  chipActive: {
-    backgroundColor: colors.mint,
-    borderColor: colors.teal,
-  },
-  chipIdle: {
-    backgroundColor: colors.surface,
-    borderColor: colors.line,
+  contentWrap: {
+    flex: 1,
+    position: "relative",
   },
   scroll: {
     paddingHorizontal: spacing.lg,
@@ -249,34 +261,5 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-  },
-  card: {
-    marginBottom: spacing.xs,
-  },
-  rowBetween: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-  },
-  badges: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs + 2,
-    flexShrink: 1,
-  },
-  title: {
-    marginTop: spacing.sm + 2,
-  },
-  bottomRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: spacing.md,
-  },
-  locRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
   },
 });

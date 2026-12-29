@@ -1,7 +1,7 @@
 import { Router } from "express";
 
 import { authController } from "../controllers/auth.controller";
-import { authenticate } from "../middleware/auth";
+import { authenticateAllowPasswordChange } from "../middleware/auth";
 import { createRateLimiter } from "../middleware/rateLimit";
 import { validateRequest } from "../middleware/validate";
 import {
@@ -24,13 +24,13 @@ router.post(
   authController.login
 );
 
-router.post("/logout", authenticate, authController.logout);
+router.post("/logout", authenticateAllowPasswordChange, authController.logout);
 
-router.get("/me", authenticate, authController.me);
+router.get("/me", authenticateAllowPasswordChange, authController.me);
 
 router.post(
   "/change-password",
-  authenticate,
+  authenticateAllowPasswordChange,
   validateRequest({ body: changePasswordSchema }),
   authController.changePassword
 );

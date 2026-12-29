@@ -13,11 +13,18 @@ export type HomeStackParamList = {
 };
 
 export type TasksStackParamList = {
-  MyTasks: undefined;
+  MyTasks: { statusFilter?: string; overdueOnly?: boolean } | undefined;
   TaskDetails: { taskId: number; itemType?: "task" | "issue" };
   TaskProgress: { taskId: number };
   TaskSubmission: { taskId: number };
-  RejectionRequest: { taskId: number };
+  RejectionRequest: {
+    taskId: number;
+    title?: string;
+    priority?: "High" | "Medium" | "Low";
+    dueAt?: string;
+    approvedThisMonth?: number;
+    maxPerMonth?: number;
+  };
 };
 
 export type AttendanceStackParamList = {

@@ -8,6 +8,8 @@ export type WorkSphereStatus =
   | "accepted"
   | "rejected"
   | "in_progress"
+  | "rejection_review"
+  | "in_review"
   | "submitted"
   | "approved"
   | "overdue"
@@ -58,6 +60,20 @@ const STATUS_MAP: Record<WorkSphereStatus, StatusStyle> = {
     border: colors.infoBorder,
     text: "info",
     dot: colors.info,
+  },
+  rejection_review: {
+    label: "Rejection Review",
+    bg: colors.warningBg,
+    border: colors.warningBorder,
+    text: "warning",
+    dot: colors.warning,
+  },
+  in_review: {
+    label: "In Review",
+    bg: colors.tealSoft,
+    border: colors.mintBorder,
+    text: "teal",
+    dot: colors.teal,
   },
   submitted: {
     label: "Submitted",

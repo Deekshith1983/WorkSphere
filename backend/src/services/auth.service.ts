@@ -13,7 +13,16 @@ export interface LoginResult {
   access_token: string;
   token_type: "Bearer";
   expires_in: string;
+  must_change_password: boolean;
   user: SafeUser;
+}
+
+export interface ChangePasswordResult {
+  access_token?: string;
+  token_type?: "Bearer";
+  expires_in?: string;
+  user?: SafeUser;
+  must_change_password: false;
 }
 
 export const authService = {
@@ -28,6 +37,13 @@ export const authService = {
     const passwordValid = await verifyPassword(input.password, user.password_hash);
     if (!passwordValid) {
       throw AppError.unauthorized("Invalid email or password.", "INVALID_CREDENTIALS");
+    }
+
+    if (input.client === "mobile" && user.role !== "employee") {
+      throw AppError.forbidden(
+        "Admin accounts must sign in through the WorkSphere web dashboard.",
+        "MOBILE_ROLE_NOT_ALLOWED"
+      );
     }
 
     if (user.is_active !== 1) {
@@ -65,6 +81,7 @@ export const authService = {
       access_token: token,
       token_type: "Bearer",
       expires_in: expiresIn,
+      must_change_password: user.must_change_password === 1,
       user: sanitizeUser(user),
     };
   },
@@ -90,26 +107,72 @@ export const authService = {
     userId: number,
     jti: string | undefined,
     input: ChangePasswordInput
-  ): Promise<void> {
+  ): Promise<ChangePasswordResult> {
     const user = userRepository.findById(userId);
     if (!user) {
       throw AppError.notFound("User account not found.", "USER_NOT_FOUND");
     }
 
-    const matches = await verifyPassword(input.current_password, user.password_hash);
-    if (!matches) {
-      throw AppError.unauthorized(
-        "Current password is incorrect.",
-        "INVALID_CURRENT_PASSWORD"
+    const isForcedChange = user.must_change_password === 1;
+
+    if (isForcedChange) {
+      // First-login temporary password change: do not require current_password,
+      // but prevent reusing the temporary password as the new password.
+      const reusesTemp = await verifyPassword(
+        input.new_password,
+        user.password_hash
       );
+      if (reusesTemp) {
+        throw AppError.badRequest(
+          "New password must be different from your temporary password.",
+          "SAME_AS_TEMPORARY_PASSWORD"
+        );
+      }
+    } else {
+      if (!input.current_password) {
+        throw AppError.badRequest(
+          "Current password is required.",
+          "CURRENT_PASSWORD_REQUIRED"
+        );
+      }
+      const matches = await verifyPassword(
+        input.current_password,
+        user.password_hash
+      );
+      if (!matches) {
+        throw AppError.unauthorized(
+          "Current password is incorrect.",
+          "INVALID_CURRENT_PASSWORD"
+        );
+      }
     }
 
     const newHash = await hashPassword(input.new_password);
-    userRepository.updateById(user.id, { password_hash: newHash });
+    userRepository.updateById(user.id, {
+      password_hash: newHash,
+      must_change_password: 0,
+    });
 
-    // Revoke current access token so the user signs in with the new password
+    // Always revoke the old access token
     if (jti && !securityRepository.isTokenRevoked(jti)) {
       securityRepository.revokeToken(jti);
     }
+
+    if (isForcedChange) {
+      const updatedUser = userRepository.findById(user.id)!;
+      const { token, expiresIn } = signAccessToken({
+        id: updatedUser.id,
+        role: updatedUser.role,
+      });
+      return {
+        access_token: token,
+        token_type: "Bearer",
+        expires_in: expiresIn,
+        user: sanitizeUser(updatedUser),
+        must_change_password: false,
+      };
+    }
+
+    return { must_change_password: false };
   },
 };

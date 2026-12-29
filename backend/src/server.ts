@@ -10,8 +10,8 @@ function start() {
   fs.mkdirSync(path.resolve(env.UPLOAD_DIR), { recursive: true });
   runMigrations();
 
-  const server = app.listen(env.PORT, () => {
-    console.log(`WorkSphere API listening on port ${env.PORT}`);
+  const server = app.listen(env.PORT, "0.0.0.0", () => {
+    console.log(`WorkSphere API listening on http://0.0.0.0:${env.PORT}`);
   });
 
   const shutdown = () => {

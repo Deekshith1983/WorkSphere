@@ -24,9 +24,13 @@ export const createTaskSchema = z.object({
     .trim()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "start_date must be YYYY-MM-DD."),
   due_at: z.string().trim().min(10, "Valid due_at datetime is required."),
-  latitude: z.number().min(-90).max(90).nullable().optional(),
-  longitude: z.number().min(-180).max(180).nullable().optional(),
-  radius_m: z.coerce.number().int().positive().max(10000).nullable().optional(),
+  latitude: z.number({ required_error: "Task latitude is required." }).min(-90).max(90),
+  longitude: z.number({ required_error: "Task longitude is required." }).min(-180).max(180),
+  radius_m: z.coerce
+    .number({ required_error: "Task attendance radius (radius_m) is required." })
+    .int()
+    .positive("radius_m must be greater than 0.")
+    .max(10000),
   issue_id: z.coerce.number().int().positive().nullable().optional(),
 });
 
@@ -41,9 +45,9 @@ export const updateTaskSchema = z
       .regex(/^\d{4}-\d{2}-\d{2}$/, "start_date must be YYYY-MM-DD.")
       .optional(),
     due_at: z.string().trim().min(10).optional(),
-    latitude: z.number().min(-90).max(90).nullable().optional(),
-    longitude: z.number().min(-180).max(180).nullable().optional(),
-    radius_m: z.coerce.number().int().positive().max(10000).nullable().optional(),
+    latitude: z.number().min(-90).max(90).optional(),
+    longitude: z.number().min(-180).max(180).optional(),
+    radius_m: z.coerce.number().int().positive().max(10000).optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "Provide at least one field to update.",
@@ -52,6 +56,9 @@ export const updateTaskSchema = z
 export const assignTaskSchema = z.object({
   assigned_to: z.coerce.number().int().positive(),
   note: z.string().trim().max(1000).optional(),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
+  radius_m: z.coerce.number().int().positive().max(10000).optional(),
 });
 
 export const rejectionRequestSchema = z.object({
@@ -74,6 +81,13 @@ export const progressUpdateSchema = z.object({
 export const reviewTaskSchema = z.object({
   decision: z.enum(["approve", "request_changes"]),
   note: z.string().trim().max(2000).optional(),
+  due_at: z
+    .string()
+    .trim()
+    .refine((val) => !Number.isNaN(new Date(val).getTime()), {
+      message: "due_at must be a valid ISO date/time string.",
+    })
+    .optional(),
 });
 
 export const listTasksQuerySchema = z.object({

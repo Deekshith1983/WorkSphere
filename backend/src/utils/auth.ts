@@ -17,6 +17,7 @@ export interface SafeUser {
   designation: string | null;
   device_id: string | null;
   profile_photo_url: string | null;
+  must_change_password: boolean;
   is_active: boolean;
 }
 
@@ -100,6 +101,7 @@ export function sanitizeUser(user: UserRow): SafeUser {
     profile_photo_url: user.profile_photo_path
       ? `/api/v1/files/profile-photo/${user.id}`
       : null,
+    must_change_password: user.must_change_password === 1,
     is_active: user.is_active === 1,
   };
 }

@@ -12,6 +12,7 @@ const Stack = createNativeStackNavigator<AttendanceStackParamList>();
 export function AttendanceNavigator() {
   return (
     <Stack.Navigator
+      initialRouteName="Attendance"
       screenOptions={{
         headerShown: false,
         freezeOnBlur: true,

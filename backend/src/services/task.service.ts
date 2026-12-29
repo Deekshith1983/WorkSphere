@@ -1,15 +1,19 @@
 import fs from "fs";
 
+import { env } from "../config/env";
 import { runInTransaction } from "../db/transaction";
 import type { TaskAttachmentRow, TaskRow, TaskUpdateRow } from "../db/types";
 import {
+  attendanceRepository,
   issueRepository,
+  settingsRepository,
   taskRepository,
   userRepository,
 } from "../repositories";
 import { notificationService } from "./notification.service";
 import { AppError } from "../utils/appError";
 import type { SafeUser } from "../utils/auth";
+import { calculateDistanceMeters, getLocalDateAndTime } from "../utils/geo";
 import type {
   AssignTaskInput,
   CreateTaskInput,
@@ -99,6 +103,70 @@ function ensureTaskAccess(task: TaskRow, user: SafeUser): void {
   if (user.role === "admin") return;
   if (task.assigned_to !== user.id) {
     throw AppError.forbidden("You do not have permission to access this task.");
+  }
+}
+
+/**
+ * Enforces that a location-based task can only be updated/submitted/attached
+ * when today's attendance has a check-in OR check-out within the task's geofence radius.
+ * Tasks without coordinates are unrestricted.
+ */
+function ensureAttendanceMatchesTaskSite(task: TaskRow, employeeId: number): void {
+  if (task.latitude === null || task.longitude === null) {
+    return;
+  }
+
+  const { dateStr } = getLocalDateAndTime(new Date(), env.OFFICE_TIMEZONE);
+  const attendance = attendanceRepository.findByUserAndDate(employeeId, dateStr);
+
+  if (!attendance || !attendance.check_in_time) {
+    throw AppError.forbidden(
+      "Check in at this task's location today before updating or submitting it.",
+      "ATTENDANCE_REQUIRED_FOR_SITE"
+    );
+  }
+
+  const defaultRadius = settingsRepository.getOfficeSettings()?.radius_m ?? 100;
+  const allowedRadius = task.radius_m ?? defaultRadius;
+
+  const points: Array<{ label: string; lat: number; lng: number }> = [];
+  if (attendance.check_in_latitude !== null && attendance.check_in_longitude !== null) {
+    points.push({
+      label: "check-in",
+      lat: attendance.check_in_latitude,
+      lng: attendance.check_in_longitude,
+    });
+  }
+  if (attendance.check_out_latitude !== null && attendance.check_out_longitude !== null) {
+    points.push({
+      label: "check-out",
+      lat: attendance.check_out_latitude,
+      lng: attendance.check_out_longitude,
+    });
+  }
+
+  const matched = points.some(
+    (p) =>
+      calculateDistanceMeters(p.lat, p.lng, task.latitude!, task.longitude!) <=
+      allowedRadius
+  );
+
+  if (!matched) {
+    const closest = points.reduce(
+      (min, p) =>
+        Math.min(
+          min,
+          calculateDistanceMeters(p.lat, p.lng, task.latitude!, task.longitude!)
+        ),
+      Infinity
+    );
+    const distText = Number.isFinite(closest)
+      ? ` Closest today: ${Math.round(closest)} m (allowed: ${allowedRadius} m).`
+      : "";
+    throw AppError.forbidden(
+      `You can only update tasks at today's checked-in or checked-out site.${distText}`,
+      "SITE_MISMATCH"
+    );
   }
 }
 
@@ -239,10 +307,58 @@ export const taskService = {
     const task = getTaskOrThrow(taskId);
     ensureTaskAccess(task, user);
 
+    const updates = taskRepository.findUpdates(taskId);
+    const month = currentYearMonth();
+    const targetEmployeeId =
+      user.role === "employee" ? user.id : task.assigned_to;
+    const approvedThisMonth =
+      targetEmployeeId != null
+        ? taskRepository.countApprovedRejectionsForMonth(targetEmployeeId, month)
+        : 0;
+    const latestRejection = taskRepository.findLatestRejectionEvent(taskId);
+    const latestRequest =
+      [...updates].reverse().find((u) => u.status === "rejection_requested") ??
+      null;
+    const latestDecision =
+      latestRejection &&
+      (latestRejection.status === "rejection_approved" ||
+        latestRejection.status === "rejection_denied")
+        ? latestRejection
+        : null;
+    const limitReached = approvedThisMonth >= MAX_APPROVED_REJECTIONS_PER_MONTH;
+    const canRequest =
+      user.role === "employee" &&
+      task.assigned_to === user.id &&
+      task.status === "assigned" &&
+      task.priority !== "High" &&
+      latestRejection?.status !== "rejection_requested" &&
+      latestRejection?.status !== "rejection_denied" &&
+      !limitReached;
+
     return {
       ...formatTask(task),
-      updates: taskRepository.findUpdates(taskId),
+      updates,
       attachments: taskRepository.findAttachments(taskId).map(formatAttachment),
+      rejection_summary: {
+        month,
+        approved_this_month: approvedThisMonth,
+        max_per_month: MAX_APPROVED_REJECTIONS_PER_MONTH,
+        limit_reached: limitReached,
+        can_request: canRequest,
+        latest_request: latestRequest
+          ? {
+              reason: latestRequest.note,
+              created_at: latestRequest.created_at,
+            }
+          : null,
+        latest_decision: latestDecision
+          ? {
+              status: latestDecision.status,
+              note: latestDecision.note,
+              created_at: latestDecision.created_at,
+            }
+          : null,
+      },
     };
   },
 
@@ -259,6 +375,29 @@ export const taskService = {
   ): TaskResponse {
     const task = getTaskOrThrow(taskId);
     ensureEmployeeExists(input.assigned_to);
+
+    const nextLat = input.latitude ?? task.latitude;
+    const nextLng = input.longitude ?? task.longitude;
+    const nextRadius = input.radius_m ?? task.radius_m;
+
+    if (nextLat === null || nextLng === null || nextRadius === null) {
+      throw AppError.badRequest(
+        "Task location (latitude, longitude, and radius_m) is required before assigning.",
+        "TASK_LOCATION_REQUIRED"
+      );
+    }
+
+    if (
+      input.latitude !== undefined ||
+      input.longitude !== undefined ||
+      input.radius_m !== undefined
+    ) {
+      taskRepository.updateById(taskId, {
+        latitude: nextLat,
+        longitude: nextLng,
+        radius_m: nextRadius,
+      });
+    }
 
     const actionLabel =
       task.assigned_to === null
@@ -336,6 +475,12 @@ export const taskService = {
         throw AppError.conflict(
           "A rejection request is already pending Admin review for this task.",
           "REJECTION_ALREADY_PENDING"
+        );
+      }
+      if (latestRejection && latestRejection.status === "rejection_denied") {
+        throw AppError.conflict(
+          "Your previous rejection request for this task was already denied. You cannot reject it again.",
+          "REJECTION_ALREADY_DENIED"
         );
       }
 
@@ -451,7 +596,7 @@ export const taskService = {
         notificationService.notifyUser(requestingEmployeeId, {
           type: "task_rejection_denied",
           title: "Rejection Request Denied",
-          body: `Your rejection request for "${result.title}" was denied. You remain assigned.`,
+          body: `Your rejection request for "${result.title}" was rejected. The task has been assigned to you.`,
           relatedId: result.id,
         })
       );
@@ -520,6 +665,8 @@ export const taskService = {
       );
     }
 
+    ensureAttendanceMatchesTaskSite(task, employeeId);
+
     taskRepository.addUpdate({
       task_id: taskId,
       user_id: employeeId,
@@ -555,6 +702,15 @@ export const taskService = {
     }
 
     try {
+      ensureAttendanceMatchesTaskSite(task, employeeId);
+    } catch (error) {
+      for (const file of files) {
+        fs.rmSync(file.path, { force: true });
+      }
+      throw error;
+    }
+
+    try {
       const created: AttachmentResponse[] = [];
       for (const file of files) {
         const relativePath = `tasks/${file.filename}`;
@@ -584,6 +740,8 @@ export const taskService = {
         "INVALID_TASK_STATUS"
       );
     }
+
+    ensureAttendanceMatchesTaskSite(task, employeeId);
 
     taskRepository.transitionWithUpdate(
       taskId,
@@ -647,12 +805,20 @@ export const taskService = {
         );
       }
     } else {
+      const updateNote = input.note ?? "Changes requested";
+      const noteWithDeadline = input.due_at
+        ? `${updateNote} (Deadline updated to ${input.due_at})`
+        : updateNote;
+
       taskRepository.transitionWithUpdate(
         taskId,
         "in_progress",
         adminId,
-        input.note ?? "Changes requested"
+        noteWithDeadline
       );
+      if (input.due_at) {
+        taskRepository.updateById(taskId, { due_at: input.due_at });
+      }
       if (task.issue_id) {
         issueRepository.updateById(task.issue_id, { status: "in_progress" });
       }

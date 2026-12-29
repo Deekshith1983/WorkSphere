@@ -1,8 +1,12 @@
+import { useEffect } from "react";
 import { DefaultTheme, NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 
 import { AnnouncementDetailsScreen } from "../features/announcements/screens/AnnouncementDetailsScreen";
+import { ChangePasswordScreen } from "../features/auth/screens/ChangePasswordScreen";
+import { SplashScreen } from "../features/auth/screens/SplashScreen";
 import { NotificationsScreen } from "../features/notifications/screens/NotificationsScreen";
+import { useAuthStore } from "../store/authStore";
 import { colors } from "../theme";
 import { AuthNavigator } from "./AuthNavigator";
 import { MainTabNavigator } from "./MainTabNavigator";
@@ -22,15 +26,18 @@ const navTheme = {
   },
 };
 
-export interface RootNavigatorProps {
-  /**
-   * Temporary flag until Zustand + SecureStore auth state is wired.
-   * Defaults to true so all tabs and secondary routes can be previewed immediately.
-   */
-  isAuthenticated?: boolean;
-}
+export function RootNavigator() {
+  const status = useAuthStore((s) => s.status);
+  const restoreSession = useAuthStore((s) => s.restoreSession);
 
-export function RootNavigator({ isAuthenticated = true }: RootNavigatorProps) {
+  useEffect(() => {
+    void restoreSession();
+  }, [restoreSession]);
+
+  if (status === "hydrating") {
+    return <SplashScreen />;
+  }
+
   return (
     <NavigationContainer ref={navigationRef} theme={navTheme}>
       <Stack.Navigator
@@ -41,7 +48,7 @@ export function RootNavigator({ isAuthenticated = true }: RootNavigatorProps) {
           animation: "slide_from_right",
         }}
       >
-        {isAuthenticated ? (
+        {status === "authenticated" ? (
           <>
             <Stack.Screen name="MainTabs" component={MainTabNavigator} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
@@ -50,6 +57,12 @@ export function RootNavigator({ isAuthenticated = true }: RootNavigatorProps) {
               component={AnnouncementDetailsScreen}
             />
           </>
+        ) : status === "password_change_required" ? (
+          <Stack.Screen
+            name="Auth"
+            component={ChangePasswordScreen}
+            options={{ gestureEnabled: false }}
+          />
         ) : (
           <Stack.Screen name="Auth" component={AuthNavigator} />
         )}

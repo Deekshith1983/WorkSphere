@@ -41,9 +41,15 @@ const ALLOWED_SORT_COLUMNS: Record<EmployeeSortField, string> = {
 };
 
 export const userRepository = {
-  create(data: Omit<UserRow, "id" | "is_active"> & { is_active?: number }): number {
+  create(
+    data: Omit<UserRow, "id" | "is_active" | "must_change_password"> & {
+      is_active?: number;
+      must_change_password?: number;
+    }
+  ): number {
     return insertRow(TABLE, {
       ...data,
+      must_change_password: data.must_change_password ?? 0,
       is_active: data.is_active ?? 1,
     });
   },

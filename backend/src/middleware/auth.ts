@@ -14,53 +14,69 @@ import { sanitizeUser, verifyAccessToken } from "../utils/auth";
  * 4. Confirms the user still exists and is active.
  * 5. Attaches safe user object + token jti to req.
  */
-export function authenticate(
-  req: Request,
-  _res: Response,
-  next: NextFunction
-): void {
-  const header = req.headers.authorization;
-  if (!header || !header.startsWith("Bearer ")) {
-    next(AppError.unauthorized("Missing or invalid Authorization header.", "TOKEN_MISSING"));
-    return;
-  }
-
-  const token = header.slice("Bearer ".length).trim();
-  if (!token) {
-    next(AppError.unauthorized("Authentication token is required.", "TOKEN_MISSING"));
-    return;
-  }
-
-  try {
-    const payload = verifyAccessToken(token);
-
-    if (securityRepository.isTokenRevoked(payload.jti)) {
-      next(AppError.unauthorized("Token has been revoked. Please log in again.", "TOKEN_REVOKED"));
+function createAuthMiddleware(allowPasswordChangePending: boolean): RequestHandler {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const header = req.headers.authorization;
+    if (!header || !header.startsWith("Bearer ")) {
+      next(AppError.unauthorized("Missing or invalid Authorization header.", "TOKEN_MISSING"));
       return;
     }
 
-    const user = userRepository.findById(payload.sub);
-    if (!user) {
-      next(AppError.unauthorized("User account no longer exists.", "USER_NOT_FOUND"));
+    const token = header.slice("Bearer ".length).trim();
+    if (!token) {
+      next(AppError.unauthorized("Authentication token is required.", "TOKEN_MISSING"));
       return;
     }
 
-    if (user.is_active !== 1) {
-      next(AppError.forbidden("Account is inactive. Contact the administrator.", "ACCOUNT_INACTIVE"));
-      return;
-    }
+    try {
+      const payload = verifyAccessToken(token);
 
-    req.user = sanitizeUser(user);
-    req.tokenJti = payload.jti;
-    next();
-  } catch (error) {
-    if (error instanceof jwt.TokenExpiredError) {
-      next(AppError.unauthorized("Token has expired. Please log in again.", "TOKEN_EXPIRED"));
-      return;
+      if (securityRepository.isTokenRevoked(payload.jti)) {
+        next(AppError.unauthorized("Token has been revoked. Please log in again.", "TOKEN_REVOKED"));
+        return;
+      }
+
+      const user = userRepository.findById(payload.sub);
+      if (!user) {
+        next(AppError.unauthorized("User account no longer exists.", "USER_NOT_FOUND"));
+        return;
+      }
+
+      if (user.is_active !== 1) {
+        next(AppError.forbidden("Account is inactive. Contact the administrator.", "ACCOUNT_INACTIVE"));
+        return;
+      }
+
+      if (!allowPasswordChangePending && user.must_change_password === 1) {
+        next(
+          AppError.forbidden(
+            "You must change your temporary password before accessing this resource.",
+            "PASSWORD_CHANGE_REQUIRED"
+          )
+        );
+        return;
+      }
+
+      req.user = sanitizeUser(user);
+      req.tokenJti = payload.jti;
+      next();
+    } catch (error) {
+      if (error instanceof jwt.TokenExpiredError) {
+        next(AppError.unauthorized("Token has expired. Please log in again.", "TOKEN_EXPIRED"));
+        return;
+      }
+      next(AppError.unauthorized("Invalid authentication token.", "TOKEN_INVALID"));
     }
-    next(AppError.unauthorized("Invalid authentication token.", "TOKEN_INVALID"));
-  }
+  };
 }
+
+export const authenticate: RequestHandler = createAuthMiddleware(false);
+
+/**
+ * Auth middleware for endpoints allowed while a temporary password change is pending
+ * (/auth/me, /auth/logout, /auth/change-password).
+ */
+export const authenticateAllowPasswordChange: RequestHandler = createAuthMiddleware(true);
 
 /**
  * Role-based authorization middleware.

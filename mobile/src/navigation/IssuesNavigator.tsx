@@ -11,6 +11,7 @@ const Stack = createNativeStackNavigator<IssuesStackParamList>();
 export function IssuesNavigator() {
   return (
     <Stack.Navigator
+      initialRouteName="MyIssues"
       screenOptions={{
         headerShown: false,
         freezeOnBlur: true,
