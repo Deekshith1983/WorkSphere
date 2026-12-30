@@ -1,8 +1,33 @@
 import { useEffect, useId, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 import { Button } from "../ui/Button";
 import styles from "./Modal.module.css";
+
+// Reference counter so nested modals (e.g., TaskFormModal -> MapPickerModal)
+// keep background scrolling locked until the final open modal closes.
+let openModalCount = 0;
+let previousBodyOverflow = "";
+let previousHtmlOverflow = "";
+
+function lockBackgroundScroll(): void {
+  if (openModalCount === 0) {
+    previousBodyOverflow = document.body.style.overflow;
+    previousHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+  }
+  openModalCount += 1;
+}
+
+function unlockBackgroundScroll(): void {
+  openModalCount = Math.max(0, openModalCount - 1);
+  if (openModalCount === 0) {
+    document.body.style.overflow = previousBodyOverflow;
+    document.documentElement.style.overflow = previousHtmlOverflow;
+  }
+}
 
 export interface ModalProps {
   open: boolean;
@@ -28,20 +53,27 @@ export function Modal({
 
   useEffect(() => {
     if (!open) return;
+    lockBackgroundScroll();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      unlockBackgroundScroll();
+    };
   }, [open, onClose]);
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
       className={styles.backdrop}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
+      }}
+      onWheel={(e) => {
+        if (e.target === e.currentTarget) e.preventDefault();
       }}
     >
       <div
@@ -76,7 +108,8 @@ export function Modal({
 
         {footer && <footer className={styles.footer}>{footer}</footer>}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

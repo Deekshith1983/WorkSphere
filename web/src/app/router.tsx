@@ -14,6 +14,8 @@ import { ResetPasswordPage } from "../features/auth/pages/ResetPasswordPage";
 import { DashboardPage } from "../features/dashboard/pages/DashboardPage";
 import { EmployeeDetailsPage } from "../features/employees/pages/EmployeeDetailsPage";
 import { EmployeesPage } from "../features/employees/pages/EmployeesPage";
+import { TaskDetailsPage } from "../features/tasks/pages/TaskDetailsPage";
+import { TasksPage } from "../features/tasks/pages/TasksPage";
 import { AdminLayout } from "../layouts/AdminLayout";
 import { FoundationPage } from "./FoundationPage";
 import { NotFoundPage } from "./NotFoundPage";
@@ -54,8 +56,19 @@ export const router = createBrowserRouter([
             path: "employees/:id",
             element: <EmployeeDetailsPage />,
           },
+          {
+            path: "tasks",
+            element: <TasksPage />,
+          },
+          {
+            path: "tasks/:id",
+            element: <TaskDetailsPage />,
+          },
           ...ALL_ADMIN_NAV_ITEMS.filter(
-            (i) => i.key !== "dashboard" && i.key !== "employees"
+            (i) =>
+              i.key !== "dashboard" &&
+              i.key !== "employees" &&
+              i.key !== "tasks"
           ).map(
             (item) => ({
               path: item.path.slice(1),
