@@ -34,11 +34,11 @@ type Props = NativeStackScreenProps<
   "AttendanceHistory"
 >;
 
-type DateFilterKey = "all" | "today" | "week" | "month";
+type DateFilterKey = "all" | "yesterday" | "week" | "month";
 
 const FILTER_CHIPS: Array<{ key: DateFilterKey; label: string }> = [
   { key: "all", label: "All" },
-  { key: "today", label: "Today" },
+  { key: "yesterday", label: "Yesterday" },
   { key: "week", label: "This Week" },
   { key: "month", label: "This Month" },
 ];
@@ -52,18 +52,24 @@ function getDateRange(filter: DateFilterKey): {
   to_date?: string;
 } {
   const now = new Date();
-  if (filter === "today") {
-    const d = toYmd(now);
+  if (filter === "yesterday") {
+    const y = new Date(now);
+    y.setDate(now.getDate() - 1);
+    const d = toYmd(y);
     return { from_date: d, to_date: d };
   }
   if (filter === "week") {
     const start = new Date(now);
     start.setDate(now.getDate() - 6);
-    return { from_date: toYmd(start), to_date: toYmd(now) };
+    const end = new Date(now);
+    end.setDate(now.getDate() - 1);
+    return { from_date: toYmd(start), to_date: toYmd(end) };
   }
   if (filter === "month") {
     const start = new Date(now.getFullYear(), now.getMonth(), 1);
-    return { from_date: toYmd(start), to_date: toYmd(now) };
+    const end = new Date(now);
+    end.setDate(now.getDate() - 1);
+    return { from_date: toYmd(start), to_date: toYmd(end) };
   }
   return {};
 }
@@ -84,12 +90,16 @@ export function AttendanceHistoryScreen({ navigation }: Props) {
 
       try {
         const range = getDateRange(activeFilter);
-        const res = await attendanceService.getMyAttendance({
-          ...range,
-          page: 1,
-          limit: 50,
-        });
-        setItems(res.data.items);
+        const [todayRes, res] = await Promise.all([
+          attendanceService.getToday(),
+          attendanceService.getMyAttendance({
+            ...range,
+            page: 1,
+            limit: 50,
+          }),
+        ]);
+        const todayDate = todayRes.data.date;
+        setItems(res.data.items.filter((row) => row.date !== todayDate));
       } catch (err) {
         setError(
           isApiError(err) ? err.message : "Unable to load attendance history."
@@ -204,7 +214,11 @@ export function AttendanceHistoryScreen({ navigation }: Props) {
                   <AppCard
                     variant="elevated"
                     accentColor={
-                      row.status === "Present" ? colors.success : colors.danger
+                      row.status === "Present"
+                        ? colors.success
+                        : row.status === "Incomplete"
+                          ? colors.warning
+                          : colors.danger
                     }
                     padding="lg"
                     style={styles.card}
@@ -220,9 +234,6 @@ export function AttendanceHistoryScreen({ navigation }: Props) {
                         </AppText>
                       </View>
                       <View style={styles.badges}>
-                        {row.punctuality ? (
-                          <StatusBadge status={row.punctuality} />
-                        ) : null}
                         <StatusBadge status={row.status} />
                       </View>
                     </View>

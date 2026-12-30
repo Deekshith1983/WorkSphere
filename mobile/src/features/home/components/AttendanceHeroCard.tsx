@@ -22,6 +22,7 @@ export interface AttendanceHeroCardProps {
 
 const STATUS_DOT_COLOR: Record<string, string> = {
   Present: "#6EE7B7",
+  Incomplete: "#FCD34D",
   Absent: "#FCA5A5",
 };
 
@@ -157,40 +158,13 @@ export function AttendanceHeroCard({
 
   return (
     <AppCard variant="hero" padding="xl">
-      <View style={styles.topRow}>
-        <View style={styles.statusPill}>
-          <View
-            style={[
-              styles.statusDot,
-              { backgroundColor: STATUS_DOT_COLOR[status] ?? colors.mint },
-            ]}
-          />
-          <AppText variant="caption" color="mint" weight="600" tabularNums>
-            {status}
-            {checkInText ? ` · ${checkInText}` : ""}
-          </AppText>
-        </View>
-
-        {isLate ? (
-          <View style={styles.lateBadge}>
-            <AppText variant="caption" weight="700" style={styles.lateText}>
-              Late
-            </AppText>
-          </View>
-        ) : checkOutText ? (
-          <AppText variant="caption" color="onInkMuted" tabularNums>
-            Out {checkOutText}
-          </AppText>
-        ) : null}
-      </View>
-
       <View style={styles.timesRow}>
         <View style={styles.timeItem}>
           <AppText variant="caption" color="onInkMuted">
             Check-in
           </AppText>
           <AppText variant="bodySm" weight="600" color="onInk" tabularNums>
-            {checkInText ?? "—"}
+            {checkInText ?? "--"}
           </AppText>
         </View>
         <View style={styles.timeDivider} />
@@ -199,29 +173,23 @@ export function AttendanceHeroCard({
             Check-out
           </AppText>
           <AppText variant="bodySm" weight="600" color="onInk" tabularNums>
-            {checkOutText ?? "—"}
+            {checkOutText ?? "--"}
           </AppText>
         </View>
       </View>
 
       <View style={styles.focusBlock}>
         <AppText variant="caption" color="mint">
-          {siteSectionLabel}
+          {hasCheckedIn ? siteSectionLabel : "Site"}
         </AppText>
         <AppText variant="h2" color="onInk" numberOfLines={2}>
-          {checkInSiteLabel}
+          {hasCheckedIn ? checkInSiteLabel : "--"}
         </AppText>
-        {targetTask ? (
+        {hasCheckedIn && targetTask ? (
           <AppText variant="bodySm" color="onInkMuted" numberOfLines={1} tabularNums>
             Due {formatDueLabel(targetTask.due_at)}
           </AppText>
-        ) : (
-          <AppText variant="bodySm" color="onInkMuted">
-            {data?.attendance_required
-              ? "Attendance is required today."
-              : "No active task requires attendance today."}
-          </AppText>
-        )}
+        ) : null}
       </View>
 
       {primaryAction ? (

@@ -2,6 +2,7 @@ import type {
   AuthUser,
   ChangePasswordRequest,
   ChangePasswordResponse,
+  ForgotPasswordResponse,
   LoginRequest,
   LoginResponse,
 } from "../features/auth/types/auth.types";
@@ -44,6 +45,26 @@ export const authService = {
     const response = await apiClient.post<
       ApiSuccessResponse<ChangePasswordResponse>
     >("/auth/change-password", payload);
+    return response.data;
+  },
+
+  async forgotPassword(
+    email: string
+  ): Promise<ApiSuccessResponse<ForgotPasswordResponse>> {
+    const response = await apiClient.post<
+      ApiSuccessResponse<ForgotPasswordResponse>
+    >("/auth/forgot-password", { email: email.trim().toLowerCase() });
+    return response.data;
+  },
+
+  async resetPassword(
+    token: string,
+    newPassword: string
+  ): Promise<ApiSuccessResponse<null>> {
+    const response = await apiClient.post<ApiSuccessResponse<null>>(
+      "/auth/reset-password",
+      { token, new_password: newPassword }
+    );
     return response.data;
   },
 };

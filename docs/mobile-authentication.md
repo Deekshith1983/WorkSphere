@@ -82,7 +82,9 @@ Existing Admin and employee accounts default to `0`.
 
 ## 6. Device Registration and Binding
 
-- `getOrCreateDeviceId()` generates a persistent identifier (`ws-<brand>-<model>-<unique>`) stored in `expo-secure-store` under `worksphere_device_id`.
+- `getOrCreateDeviceId()` (`mobile/src/utils/deviceId.ts`) uses **`expo-application`** (no random concatenation on mobile):
+  - **Android:** `ws-android-${Application.getAndroidId()}` — deterministic and survives uninstall, reinstall, and Clear Data.
+  - **iOS:** `ws-ios-${await Application.getIosIdForVendorAsync()}` cached in `expo-secure-store` (Keychain persists across reinstalls).
 - Sent as `device_id` during `POST /api/v1/auth/login`.
 - Kept strictly separate from the Firebase Cloud Messaging (FCM) push token.
 - First employee login binds the device in `users.device_id`.
@@ -104,6 +106,47 @@ Existing Admin and employee accounts default to `0`.
 | `REQUEST_TIMEOUT` | Connection timed out |
 | `429` | Too many attempts |
 | `5xx` | Server unavailable |
+
+## 9. Forgot Password & Dual-Mode Change Password
+
+### Backend Endpoints Added (Zero Schema Changes)
+- **`POST /api/v1/auth/forgot-password`** (rate-limited): Does not leak whether an email exists. Issues a short-lived `15m` signed JWT (`purpose: "password_reset"`) and sends a role-aware email via `emailService` (`nodemailer`):
+  - **Employee (mobile):** `${MOBILE_APP_SCHEME}://reset-password?token=<JWT>` (default `worksphere://reset-password?token=<JWT>`)
+  - **Admin (web):** `${WEB_APP_URL}/reset-password?token=<JWT>` (default `http://localhost:5173/reset-password?token=<JWT>`)
+  - Falls back to console logging (and dev response fields) when SMTP is not yet configured.
+- **`POST /api/v1/auth/reset-password`**: Verifies reset JWT, prevents reuse via `revoked_tokens`, enforces strong password rules, rejects reusing current password, updates hash, clears `must_change_password = 0`, and revokes the reset token.
+
+### Mobile Deep Linking
+- `mobile/app.json` defines `"scheme": "worksphere"`.
+- `RootNavigator.tsx` configures React Navigation `linking` to route `worksphere://reset-password?token=<JWT>` directly to `ChangePasswordScreen` in 2-field reset mode (`authService.resetPassword(token, newPassword)`).
+
+### Required SMTP Environment Variables (`backend/.env`)
+```env
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=your-email@gmail.com
+SMTP_PASS=your-16-char-app-password
+EMAIL_FROM=WorkSphere <your-email@gmail.com>
+WEB_APP_URL=http://localhost:5173
+MOBILE_APP_SCHEME=worksphere
+```
+
+### Strong Password Policy (Backend + Mobile)
+- Minimum **8 characters**
+- At least **1 uppercase letter** (`A–Z`)
+- At least **1 lowercase letter** (`a–z`)
+- At least **1 number** (`0–9`)
+- At least **1 special character** (`!@#$...`)
+- New password cannot match current/temporary password, and must match confirmation.
+
+### Mobile Screens Added / Updated
+- **`ForgotPasswordScreen.tsx`:** Styled from `style-referance/forgot_password/screen.png`, linked from `"Forgot password?"` on `LoginScreen`.
+- **`ResetLinkSentScreen.tsx`:** Styled from `style-referance/reset_link_sent/screen.png` with **Resend email** and **Back to Sign in**.
+- **`ChangePasswordScreen.tsx` (Dual-Mode):**
+  - First-login temporary password (`status === "password_change_required"`): **2 fields** (`New password`, `Confirm new password`).
+  - Authenticated change (`Profile → Settings → Change Password`): **3 fields** (`Current password`, `New password`, `Confirm new password`), back button, revokes session and prompts re-login.
+- **`SettingsScreen.tsx`:** Wired **Change Password** and **Log out**; bottom tab bar hides on `ChangePassword`.
 
 ## 8. Verification Results
 

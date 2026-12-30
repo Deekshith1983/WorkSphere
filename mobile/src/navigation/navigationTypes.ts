@@ -5,7 +5,9 @@ import {
 
 export type AuthStackParamList = {
   Login: undefined;
-  ChangePassword: { forced?: boolean } | undefined;
+  ForgotPassword: undefined;
+  ResetLinkSent: { email: string };
+  ChangePassword: { forced?: boolean; token?: string } | undefined;
 };
 
 export type HomeStackParamList = {
@@ -44,6 +46,7 @@ export type ProfileStackParamList = {
   Profile: undefined;
   EditProfile: undefined;
   Settings: undefined;
+  ChangePassword: { forced?: boolean; token?: string } | undefined;
 };
 
 export type MainTabParamList = {
@@ -58,6 +61,7 @@ export type RootStackParamList = {
   Auth: NavigatorScreenParams<AuthStackParamList>;
   MainTabs: NavigatorScreenParams<MainTabParamList>;
   Notifications: undefined;
+  Announcements: undefined;
   AnnouncementDetails: { announcementId: number };
 };
 

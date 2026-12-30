@@ -12,7 +12,7 @@ import { useAuthStore } from "../../../store/authStore";
 import { colors, spacing } from "../../../theme";
 import { AttendanceHeroCard } from "../components/AttendanceHeroCard";
 import { DashboardHeader } from "../components/DashboardHeader";
-import { PendingActivitiesSection } from "../components/PendingActivitiesSection";
+import { OverdueTasksSection } from "../components/OverdueTasksSection";
 import {
   QuickActionsRow,
   type QuickActionKey,
@@ -21,7 +21,6 @@ import { RecentUpdatesSection } from "../components/RecentUpdatesSection";
 import { TaskOverviewCard } from "../components/TaskOverviewCard";
 import { UpcomingDeadlinesSection } from "../components/UpcomingDeadlinesSection";
 import { useDashboardData } from "../hooks/useDashboardData";
-import type { PendingActivity } from "../types/dashboard.types";
 
 export function DashboardScreen() {
   const tabNav = useNavigation<BottomTabNavigationProp<MainTabParamList>>();
@@ -35,9 +34,9 @@ export function DashboardScreen() {
     notifications,
     announcements,
     taskCounts,
+    overdueTasks,
     upcomingDeadlines,
     heroTask,
-    pendingActivities,
     refreshing,
     refreshAll,
     retryAttendance,
@@ -84,32 +83,6 @@ export function DashboardScreen() {
           initial: false,
         });
         break;
-    }
-  };
-
-  const handlePendingAction = (item: PendingActivity) => {
-    if (item.action.type === "attendance") {
-      tabNav.navigate("AttendanceTab", {
-        screen: item.action.screen,
-        initial: false,
-      });
-    } else if (item.action.type === "tasks") {
-      tabNav.navigate("TasksTab", {
-        screen: "MyTasks",
-        params: {
-          statusFilter: item.action.statusFilter,
-          overdueOnly: item.action.overdueOnly,
-        },
-      });
-    } else {
-      tabNav.navigate("TasksTab", {
-        screen: "TaskDetails",
-        params: {
-          taskId: item.action.taskId,
-          itemType: item.action.itemType,
-        },
-        initial: false,
-      });
     }
   };
 
@@ -190,10 +163,20 @@ export function DashboardScreen() {
           }
         />
 
-        <PendingActivitiesSection
-          items={pendingActivities}
-          loading={tasks.loading || attendance.loading}
-          onPressItem={handlePendingAction}
+        <OverdueTasksSection
+          items={overdueTasks}
+          loading={tasks.loading}
+          error={tasks.error}
+          onRetry={() => {
+            void retryTasks();
+          }}
+          onSelectItem={(item) =>
+            tabNav.navigate("TasksTab", {
+              screen: "TaskDetails",
+              params: { taskId: item.id, itemType: item.item_type },
+              initial: false,
+            })
+          }
         />
 
         <UpcomingDeadlinesSection

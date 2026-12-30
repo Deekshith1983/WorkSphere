@@ -49,8 +49,9 @@ function toPublicNotification(row: NotificationRow): PublicNotification {
   };
 }
 
-async function sendPushToUsers(
-  userIds: number[],
+async function sendPushToUser(
+  userId: number,
+  notificationId: number | null,
   payload: NotificationPayload
 ): Promise<{
   pushAttempted: boolean;
@@ -59,7 +60,7 @@ async function sendPushToUsers(
   staleTokensRemoved: number;
 }> {
   const messaging = getFirebaseMessaging();
-  if (!messaging || userIds.length === 0) {
+  if (!messaging) {
     return {
       pushAttempted: false,
       pushSent: 0,
@@ -68,7 +69,7 @@ async function sendPushToUsers(
     };
   }
 
-  const tokenRows = notificationRepository.findDeviceTokensByUsers(userIds);
+  const tokenRows = notificationRepository.findDeviceTokensByUsers([userId]);
   const tokens = Array.from(new Set(tokenRows.map((row) => row.fcm_token)));
   if (tokens.length === 0) {
     return {
@@ -90,8 +91,16 @@ async function sendPushToUsers(
         title: payload.title,
         body: payload.body,
       },
+      android: {
+        priority: "high",
+        notification: {
+          channelId: "worksphere_default",
+          sound: "default",
+        },
+      },
       data: {
         type: payload.type,
+        ...(notificationId != null ? { notification_id: String(notificationId) } : {}),
         ...(payload.relatedId != null ? { related_id: String(payload.relatedId) } : {}),
         ...(payload.announcementId != null
           ? { announcement_id: String(payload.announcementId) }
@@ -103,8 +112,15 @@ async function sendPushToUsers(
     pushFailed = response.failureCount;
 
     response.responses.forEach((resp, idx) => {
-      if (!resp.success && resp.error && INVALID_TOKEN_CODES.has(resp.error.code)) {
-        staleTokensRemoved += notificationRepository.deleteDeviceToken(tokens[idx]);
+      if (!resp.success && resp.error) {
+        console.error(
+          `FCM send failed for user ${userId} (token #${idx}):`,
+          resp.error.code,
+          resp.error.message
+        );
+        if (INVALID_TOKEN_CODES.has(resp.error.code)) {
+          staleTokensRemoved += notificationRepository.deleteDeviceToken(tokens[idx]);
+        }
       }
     });
   } catch (error) {
@@ -147,8 +163,8 @@ export const notificationService = {
     }
 
     // Save in-app notifications atomically first; push failure never rolls this back.
-    const notificationIds = runInTransaction(() => {
-      const ids: number[] = [];
+    const createdEntries = runInTransaction(() => {
+      const entries: Array<{ userId: number; notificationId: number }> = [];
       for (const userId of uniqueUserIds) {
         if (
           payload.announcementId != null &&
@@ -165,13 +181,32 @@ export const notificationService = {
           body: payload.body,
           related_id: payload.relatedId ?? null,
         });
-        ids.push(id);
+        entries.push({ userId, notificationId: id });
       }
-      return ids;
+      return entries;
     });
 
-    const push = await sendPushToUsers(uniqueUserIds, payload);
-    return { notificationIds, ...push };
+    const pushResults = await Promise.all(
+      createdEntries.map((entry) =>
+        sendPushToUser(entry.userId, entry.notificationId, payload)
+      )
+    );
+
+    const pushAttempted = pushResults.some((r) => r.pushAttempted);
+    const pushSent = pushResults.reduce((sum, r) => sum + r.pushSent, 0);
+    const pushFailed = pushResults.reduce((sum, r) => sum + r.pushFailed, 0);
+    const staleTokensRemoved = pushResults.reduce(
+      (sum, r) => sum + r.staleTokensRemoved,
+      0
+    );
+
+    return {
+      notificationIds: createdEntries.map((e) => e.notificationId),
+      pushAttempted,
+      pushSent,
+      pushFailed,
+      staleTokensRemoved,
+    };
   },
 
   async notifyUser(

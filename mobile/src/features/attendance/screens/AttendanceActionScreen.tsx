@@ -115,9 +115,7 @@ export function AttendanceActionScreen({
 
       Alert.alert(
         isCheckIn ? "Checked in" : "Checked out",
-        `Verified at ${res.data.matched_site.label} (${Math.round(res.data.distance_m)} m away).${
-          res.data.is_late ? " Status: Late arrival." : ""
-        }`,
+        `Verified at ${res.data.matched_site.label} (${Math.round(res.data.distance_m)} m away).`,
         [{ text: "OK", onPress: onBack }]
       );
     } catch (err) {

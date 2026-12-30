@@ -93,15 +93,6 @@ export const issueService = {
       })
     );
 
-    notificationService.dispatchSafely(
-      notificationService.notifyUser(reporterId, {
-        type: "issue_reported",
-        title: "Issue Submitted",
-        body: `Your issue "${created.title}" has been reported.`,
-        relatedId: created.id,
-      })
-    );
-
     return created;
   },
 
@@ -245,15 +236,6 @@ export const issueService = {
     issueRepository.updateById(issueId, { status: "in_progress" });
     const updated = formatIssue(getIssueOrThrow(issueId));
 
-    notificationService.dispatchSafely(
-      notificationService.notifyAdmins({
-        type: "issue_in_progress",
-        title: "Issue Work Started",
-        body: `Employee #${employeeId} started working on: ${updated.title}`,
-        relatedId: updated.id,
-      })
-    );
-
     if (updated.reported_by !== employeeId) {
       notificationService.dispatchSafely(
         notificationService.notifyUser(updated.reported_by, {
@@ -282,15 +264,6 @@ export const issueService = {
 
     issueRepository.updateById(issueId, { status: "completed" });
     const updated = formatIssue(getIssueOrThrow(issueId));
-
-    notificationService.dispatchSafely(
-      notificationService.notifyAdmins({
-        type: "issue_completed",
-        title: "Issue Completed",
-        body: `Employee #${employeeId} completed: ${updated.title}`,
-        relatedId: updated.id,
-      })
-    );
 
     if (updated.reported_by !== employeeId) {
       notificationService.dispatchSafely(

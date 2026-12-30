@@ -15,13 +15,17 @@ import {
   type NotificationItem,
 } from "../../../services/notificationService";
 import { taskService, type MyTaskItem } from "../../../services/taskService";
-import type {
-  PendingActivity,
-  SectionState,
-  TaskCounts,
-} from "../types/dashboard.types";
+import type { SectionState, TaskCounts } from "../types/dashboard.types";
 
 const STALE_AFTER_MS = 15_000;
+const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
+const CLOSED_STATUSES = new Set([
+  "submitted",
+  "approved",
+  "completed",
+  "resolved",
+  "closed",
+]);
 
 function extractErrorMessage(err: unknown): string {
   if (isApiError(err)) return err.message;
@@ -170,17 +174,48 @@ export function useDashboardData() {
     return counts;
   }, [tasks.data]);
 
-  // Nearest upcoming deadlines requiring employee attention (max 3)
-  const upcomingDeadlines: MyTaskItem[] = useMemo(() => {
-    const closedStatuses = new Set(["submitted", "approved", "completed", "resolved", "closed"]);
+  // Top 3 longest-overdue tasks (oldest expiry time first)
+  const overdueTasks: MyTaskItem[] = useMemo(() => {
     return tasks.data
-      .filter((item) => !closedStatuses.has(item.status) && Boolean(item.due_at))
+      .filter(
+        (item) =>
+          !CLOSED_STATUSES.has(item.status) && Boolean(item.is_overdue)
+      )
+      .sort((a, b) => {
+        const aTime = a.due_at
+          ? new Date(a.due_at).getTime()
+          : Number.POSITIVE_INFINITY;
+        const bTime = b.due_at
+          ? new Date(b.due_at).getTime()
+          : Number.POSITIVE_INFINITY;
+        return aTime - bTime;
+      })
+      .slice(0, 3);
+  }, [tasks.data]);
+
+  // Tasks due in less than 2 days (excluding overdue & closed tasks)
+  const upcomingDeadlines: MyTaskItem[] = useMemo(() => {
+    const now = Date.now();
+    const twoDaysFromNow = now + TWO_DAYS_MS;
+
+    return tasks.data
+      .filter((item) => {
+        if (
+          CLOSED_STATUSES.has(item.status) ||
+          item.is_overdue ||
+          !item.due_at
+        ) {
+          return false;
+        }
+        const dueTime = new Date(item.due_at).getTime();
+        if (Number.isNaN(dueTime)) return false;
+        return dueTime >= now && dueTime < twoDaysFromNow;
+      })
       .sort((a, b) => {
         const aTime = new Date(a.due_at!).getTime();
         const bTime = new Date(b.due_at!).getTime();
         return aTime - bTime;
-      })
-      .slice(0, 3);
+      });
   }, [tasks.data]);
 
   // Primary task highlighted inside the signature ink hero card
@@ -189,89 +224,8 @@ export function useDashboardData() {
       (i) => i.item_type === "task" && i.status === "in_progress"
     );
     if (inProgress) return inProgress;
-    return upcomingDeadlines[0] ?? null;
-  }, [tasks.data, upcomingDeadlines]);
-
-  // Concise pending action highlights (never duplicates the full task list)
-  const pendingActivities: PendingActivity[] = useMemo(() => {
-    const list: PendingActivity[] = [];
-    const att = attendance.data;
-
-    if (att) {
-      if (att.attendance_required && !att.record?.check_in_time) {
-        list.push({
-          id: "att-checkin",
-          title: "Check-in pending",
-          subtitle: "Attendance is required for today's active work.",
-          icon: "log-in-outline",
-          tone: "warning",
-          action: { type: "attendance", screen: "CheckIn" },
-        });
-      } else if (att.record?.check_in_time && !att.record?.check_out_time) {
-        list.push({
-          id: "att-checkout",
-          title: "Check-out pending",
-          subtitle: "Don't forget to check out at the end of your shift.",
-          icon: "log-out-outline",
-          tone: "info",
-          action: { type: "attendance", screen: "CheckOut" },
-        });
-      }
-    }
-
-    if (taskCounts.assigned > 0) {
-      list.push({
-        id: "tasks-accept",
-        title: `${taskCounts.assigned} ${taskCounts.assigned === 1 ? "task" : "tasks"} waiting for acceptance`,
-        subtitle: "Review and accept your new assignments.",
-        icon: "hand-right-outline",
-        tone: "info",
-        action: { type: "tasks", statusFilter: "assigned" },
-      });
-    }
-
-    if (taskCounts.overdue > 0) {
-      list.push({
-        id: "tasks-overdue",
-        title: `${taskCounts.overdue} overdue ${taskCounts.overdue === 1 ? "task" : "tasks"}`,
-        subtitle: "Past deadline and not yet submitted.",
-        icon: "alert-circle-outline",
-        tone: "danger",
-        action: { type: "tasks", overdueOnly: true },
-      });
-    }
-
-    if (taskCounts.in_progress > 0) {
-      list.push({
-        id: "tasks-submit",
-        title: `${taskCounts.in_progress} in-progress ${taskCounts.in_progress === 1 ? "task" : "tasks"}`,
-        subtitle: "Add progress notes or submit completed work.",
-        icon: "cloud-upload-outline",
-        tone: "teal",
-        action: { type: "tasks", statusFilter: "in_progress" },
-      });
-    }
-
-    const assignedIssues = tasks.data.filter(
-      (i) =>
-        i.item_type === "issue" &&
-        i.status !== "completed" &&
-        i.status !== "resolved" &&
-        i.status !== "closed"
-    );
-    if (assignedIssues.length > 0) {
-      list.push({
-        id: "issues-assigned",
-        title: `${assignedIssues.length} assigned ${assignedIssues.length === 1 ? "issue" : "issues"}`,
-        subtitle: "Issues needing your attention in My Tasks.",
-        icon: "warning-outline",
-        tone: "warning",
-        action: { type: "tasks" },
-      });
-    }
-
-    return list.slice(0, 4);
-  }, [attendance.data, taskCounts, tasks.data]);
+    return upcomingDeadlines[0] ?? overdueTasks[0] ?? null;
+  }, [tasks.data, upcomingDeadlines, overdueTasks]);
 
   return {
     attendance,
@@ -279,9 +233,9 @@ export function useDashboardData() {
     notifications,
     announcements,
     taskCounts,
+    overdueTasks,
     upcomingDeadlines,
     heroTask,
-    pendingActivities,
     refreshing,
     refreshAll: () => fetchAll(true),
     retryAttendance: fetchAttendance,

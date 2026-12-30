@@ -33,4 +33,12 @@ export const env = {
   FIREBASE_SERVICE_ACCOUNT_PATH: process.env.FIREBASE_SERVICE_ACCOUNT_PATH ?? "",
   FIREBASE_SERVICE_ACCOUNT_JSON: process.env.FIREBASE_SERVICE_ACCOUNT_JSON ?? "",
   OFFICE_TIMEZONE: process.env.OFFICE_TIMEZONE ?? "Asia/Kolkata",
+  SMTP_HOST: process.env.SMTP_HOST ?? "",
+  SMTP_PORT: Number(process.env.SMTP_PORT ?? 587),
+  SMTP_SECURE: process.env.SMTP_SECURE === "true",
+  SMTP_USER: process.env.SMTP_USER ?? "",
+  SMTP_PASS: process.env.SMTP_PASS ?? "",
+  EMAIL_FROM: process.env.EMAIL_FROM ?? "WorkSphere <no-reply@worksphere.io>",
+  WEB_APP_URL: (process.env.WEB_APP_URL ?? "http://localhost:5173").replace(/\/+$/, ""),
+  MOBILE_APP_SCHEME: process.env.MOBILE_APP_SCHEME ?? "worksphere",
 };

@@ -87,6 +87,51 @@ export function verifyAccessToken(token: string): AccessTokenPayload {
   };
 }
 
+export interface ResetTokenPayload {
+  sub: number;
+  purpose: "password_reset";
+  jti: string;
+  iat?: number;
+  exp?: number;
+}
+
+export function signPasswordResetToken(userId: number): {
+  token: string;
+  jti: string;
+  expiresIn: string;
+} {
+  const jti = crypto.randomUUID();
+  const expiresIn = "15m";
+  const token = jwt.sign(
+    { sub: userId, purpose: "password_reset", jti },
+    env.JWT_SECRET,
+    { expiresIn }
+  );
+  return { token, jti, expiresIn };
+}
+
+export function verifyPasswordResetToken(token: string): ResetTokenPayload {
+  const decoded = jwt.verify(token, env.JWT_SECRET);
+  if (typeof decoded !== "object" || decoded === null) {
+    throw new Error("Invalid reset token payload");
+  }
+  const { sub, purpose, jti, iat, exp } = decoded as Record<string, unknown>;
+  if (
+    typeof sub !== "number" ||
+    purpose !== "password_reset" ||
+    typeof jti !== "string"
+  ) {
+    throw new Error("Invalid reset token claims");
+  }
+  return {
+    sub,
+    purpose: "password_reset",
+    jti,
+    iat: typeof iat === "number" ? iat : undefined,
+    exp: typeof exp === "number" ? exp : undefined,
+  };
+}
+
 export function sanitizeUser(user: UserRow): SafeUser {
   return {
     id: user.id,

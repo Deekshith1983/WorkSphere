@@ -29,6 +29,17 @@ import { LocationGateBanner } from "../components/LocationGateBanner";
 
 type Props = NativeStackScreenProps<AttendanceStackParamList, "Attendance">;
 
+function distanceSq(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
+  const dLat = lat1 - lat2;
+  const dLon = lon1 - lon2;
+  return dLat * dLat + dLon * dLon;
+}
+
 function formatWorkingHours(hours: number | null | undefined): string {
   if (hours == null || Number.isNaN(hours)) return "0h 00m";
   const whole = Math.floor(hours);
@@ -54,11 +65,16 @@ export function AttendanceScreen({ navigation }: Props) {
       try {
         const [todayRes, historyRes] = await Promise.all([
           attendanceService.getToday(),
-          attendanceService.getMyAttendance({ page: 1, limit: 4 }),
+          attendanceService.getMyAttendance({ page: 1, limit: 5 }),
           location.checkStatus(),
         ]);
+        const todayDate = todayRes.data.date;
         setToday(todayRes.data);
-        setRecent(historyRes.data.items);
+        setRecent(
+          historyRes.data.items
+            .filter((row) => row.date !== todayDate)
+            .slice(0, 4)
+        );
       } catch (err) {
         setError(
           isApiError(err) ? err.message : "Unable to load attendance status."
@@ -82,7 +98,39 @@ export function AttendanceScreen({ navigation }: Props) {
   const hasCheckedOut = Boolean(record?.check_out_time);
   const checkInText = formatTime12h(record?.check_in_time);
   const checkOutText = formatTime12h(record?.check_out_time);
-  const site = today?.allowed_sites?.[0] ?? null;
+
+  // Match site strictly to check-out (when checked out) or check-in (when checked in); "--" before check-in
+  const sites = today?.allowed_sites ?? [];
+  let siteTitle = "Site";
+  let siteValue = "--";
+  const refLat = hasCheckedOut
+    ? record?.check_out_latitude
+    : hasCheckedIn
+      ? record?.check_in_latitude
+      : null;
+  const refLng = hasCheckedOut
+    ? record?.check_out_longitude
+    : hasCheckedIn
+      ? record?.check_in_longitude
+      : null;
+
+  if (hasCheckedIn) {
+    siteTitle = hasCheckedOut ? "Check-out site" : "Check-in site";
+    if (refLat != null && refLng != null && sites.length > 0) {
+      let best = sites[0];
+      let bestDist = distanceSq(refLat, refLng, best.latitude, best.longitude);
+      for (let i = 1; i < sites.length; i += 1) {
+        const d = distanceSq(refLat, refLng, sites[i].latitude, sites[i].longitude);
+        if (d < bestDist) {
+          best = sites[i];
+          bestDist = d;
+        }
+      }
+      siteValue = best.label;
+    } else {
+      siteValue = sites[0]?.label ?? "--";
+    }
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -133,19 +181,8 @@ export function AttendanceScreen({ navigation }: Props) {
               />
             ) : null}
 
-            {/* Hero Shift Card (Present / Absent only; GPS + Device Binding verified) */}
+            {/* Hero Shift Card */}
             <AppCard variant="hero" padding="xl">
-              <View style={styles.topMeta}>
-                <StatusBadge status={today?.status ?? "Absent"} />
-                {site ? (
-                  <AppText variant="caption" color="onInkMuted" tabularNums>
-                    {site.radius_m} m limit
-                  </AppText>
-                ) : null}
-              </View>
-
-              <View style={styles.divider} />
-
               <View style={styles.hoursRow}>
                 <View>
                   <AppText variant="caption" color="onInkMuted">
@@ -162,7 +199,7 @@ export function AttendanceScreen({ navigation }: Props) {
                 </View>
                 <View style={styles.siteBlock}>
                   <AppText variant="caption" color="onInkMuted">
-                    Site
+                    {siteTitle}
                   </AppText>
                   <AppText
                     variant="bodySm"
@@ -170,7 +207,7 @@ export function AttendanceScreen({ navigation }: Props) {
                     color="onInk"
                     numberOfLines={1}
                   >
-                    {site?.label ?? "Not configured"}
+                    {siteValue}
                   </AppText>
                 </View>
               </View>
@@ -199,9 +236,6 @@ export function AttendanceScreen({ navigation }: Props) {
                         : "Required to mark today as Present"}
                     </AppText>
                   </View>
-                  {record?.punctuality ? (
-                    <StatusBadge status={record.punctuality} />
-                  ) : null}
                 </View>
 
                 <View style={styles.tlRow}>
@@ -306,9 +340,7 @@ export function AttendanceScreen({ navigation }: Props) {
                     const inText = formatTime12h(row.check_in_time);
                     const outText = formatTime12h(row.check_out_time);
                     const detail = inText
-                      ? `${inText}${outText ? ` – ${outText}` : " · No check-out"}${
-                          row.is_late ? " · Late" : ""
-                        }`
+                      ? `${inText}${outText ? ` – ${outText}` : " · No check-out"}`
                       : "No check-in recorded";
 
                     return (

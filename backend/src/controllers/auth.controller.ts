@@ -3,7 +3,12 @@ import type { Request, Response } from "express";
 import { authService } from "../services/auth.service";
 import { sendSuccess } from "../utils/apiResponse";
 import { asyncHandler } from "../utils/asyncHandler";
-import type { ChangePasswordInput, LoginInput } from "../validators/auth.validator";
+import type {
+  ChangePasswordInput,
+  ForgotPasswordInput,
+  LoginInput,
+  ResetPasswordInput,
+} from "../validators/auth.validator";
 
 export const authController = {
   login: asyncHandler(async (req: Request, res: Response) => {
@@ -31,5 +36,23 @@ export const authController = {
       ? "Password updated successfully. Welcome to WorkSphere."
       : "Password changed successfully. Please log in again.";
     sendSuccess(res, result, message);
+  }),
+
+  forgotPassword: asyncHandler(async (req: Request, res: Response) => {
+    const result = await authService.forgotPassword(req.body as ForgotPasswordInput);
+    sendSuccess(
+      res,
+      result,
+      "If an account exists for this email, a password reset link has been sent."
+    );
+  }),
+
+  resetPassword: asyncHandler(async (req: Request, res: Response) => {
+    await authService.resetPassword(req.body as ResetPasswordInput);
+    sendSuccess(
+      res,
+      null,
+      "Password reset successfully. You can now sign in with your new password."
+    );
   }),
 };

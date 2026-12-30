@@ -1,7 +1,7 @@
 import type { ApiSuccessResponse, PaginationMeta } from "../types";
 import { apiClient } from "./apiClient";
 
-export type DailyAttendanceStatus = "Present" | "Absent";
+export type DailyAttendanceStatus = "Present" | "Incomplete" | "Absent";
 
 export interface AllowedSite {
   source: "task" | "office";

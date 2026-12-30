@@ -10,16 +10,19 @@ import type {
 import { notificationService } from "./notification.service";
 
 export interface AnnouncementResponse extends AnnouncementRow {
+  sent_by_name: string | null;
   target_employee_name: string | null;
 }
 
 function formatAnnouncement(row: AnnouncementRow): AnnouncementResponse {
+  const sender = userRepository.findById(row.sent_by);
   let targetName: string | null = null;
   if (row.target_type === "individual" && row.target_id != null) {
     targetName = userRepository.findById(row.target_id)?.name ?? null;
   }
   return {
     ...row,
+    sent_by_name: sender?.name ?? null,
     target_employee_name: targetName,
   };
 }

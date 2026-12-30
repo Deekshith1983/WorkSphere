@@ -6,7 +6,9 @@ import { createRateLimiter } from "../middleware/rateLimit";
 import { validateRequest } from "../middleware/validate";
 import {
   changePasswordSchema,
+  forgotPasswordSchema,
   loginSchema,
+  resetPasswordSchema,
 } from "../validators/auth.validator";
 
 const router = Router();
@@ -33,6 +35,20 @@ router.post(
   authenticateAllowPasswordChange,
   validateRequest({ body: changePasswordSchema }),
   authController.changePassword
+);
+
+router.post(
+  "/forgot-password",
+  loginRateLimiter,
+  validateRequest({ body: forgotPasswordSchema }),
+  authController.forgotPassword
+);
+
+router.post(
+  "/reset-password",
+  loginRateLimiter,
+  validateRequest({ body: resetPasswordSchema }),
+  authController.resetPassword
 );
 
 export default router;

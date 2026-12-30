@@ -7,9 +7,11 @@ import type {
 } from "../features/auth/types/auth.types";
 import { setUnauthorizedHandler } from "../services/apiClient";
 import { authService } from "../services/authService";
+import { unregisterPushToken } from "../services/pushNotificationService";
 import { tokenStorage } from "../services/tokenStorage";
 import { mapAuthError } from "../utils/authErrorMessages";
 import { getOrCreateDeviceId } from "../utils/deviceId";
+import { useNotificationStore } from "./notificationStore";
 
 interface AuthState {
   status: AuthStatus;
@@ -184,7 +186,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   logout: async () => {
     const token = await tokenStorage.getAccessToken();
+    await unregisterPushToken(token ?? undefined);
     await tokenStorage.removeAccessToken();
+    useNotificationStore.getState().clear();
 
     // Immediately return to Auth so logout never feels stuck even when offline
     set({
@@ -211,6 +215,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return;
     }
     await tokenStorage.removeAccessToken();
+    useNotificationStore.getState().clear();
     set({
       user: null,
       status: "unauthenticated",

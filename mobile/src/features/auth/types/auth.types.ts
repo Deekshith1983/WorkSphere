@@ -43,6 +43,12 @@ export interface ChangePasswordResponse {
   must_change_password: false;
 }
 
+export interface ForgotPasswordResponse {
+  email: string;
+  expires_in: string;
+  reset_token?: string;
+}
+
 export type AuthStatus =
   | "hydrating"
   | "unauthenticated"

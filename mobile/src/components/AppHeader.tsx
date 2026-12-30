@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
+import { useNotificationStore } from "../store/notificationStore";
 import { colors, radius, sizes, spacing } from "../theme";
 import { AppText } from "./AppText";
 import { NotificationBellButton } from "./NotificationBellButton";
@@ -20,8 +21,10 @@ export function AppHeader({
   onBack,
   rightAction,
   showNotifications = false,
-  unreadCount = 0,
+  unreadCount,
 }: AppHeaderProps) {
+  const storeUnreadCount = useNotificationStore((s) => s.unreadCount);
+  const resolvedUnreadCount = unreadCount ?? storeUnreadCount;
   return (
     <View style={styles.container}>
       <View style={styles.left}>
@@ -56,7 +59,7 @@ export function AppHeader({
         <View style={styles.right}>{rightAction}</View>
       ) : showNotifications ? (
         <View style={styles.right}>
-          <NotificationBellButton unreadCount={unreadCount} />
+          <NotificationBellButton unreadCount={resolvedUnreadCount} />
         </View>
       ) : null}
     </View>

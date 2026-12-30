@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { useCallback, useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import Animated, { FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
@@ -10,133 +10,170 @@ import {
   AppCard,
   AppHeader,
   AppText,
+  EmptyState,
+  ErrorState,
 } from "../../../components";
 import type { RootStackParamList } from "../../../navigation/navigationTypes";
+import type { NotificationItem } from "../../../services/notificationService";
+import { useNotificationStore } from "../../../store/notificationStore";
 import { colors, radius, sizes, spacing } from "../../../theme";
+import { formatRelativeTime } from "../../../utils/dateUtils";
+import { navigateFromNotification } from "../../../utils/notificationRouter";
+import { LoadingOverlay } from "../../tasks/components/LoadingOverlay";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Notifications">;
 
-interface NotificationPreview {
-  id: number;
-  category: string;
-  title: string;
-  body: string;
-  time: string;
-  unread: boolean;
+function getNotificationMeta(type: string): {
+  label: string;
   accent: string;
   iconBg: string;
   icon: keyof typeof Ionicons.glyphMap;
-  announcementId?: number;
+} {
+  const t = type.toLowerCase();
+  if (t === "announcement") {
+    return {
+      label: "Announcement",
+      accent: colors.teal,
+      iconBg: colors.mint,
+      icon: "megaphone-outline",
+    };
+  }
+  if (t.includes("overdue")) {
+    return {
+      label: "Overdue task",
+      accent: colors.danger,
+      iconBg: colors.dangerBg,
+      icon: "alert-circle-outline",
+    };
+  }
+  if (t.includes("rejection") || t.includes("changes_requested")) {
+    return {
+      label: t.includes("approved")
+        ? "Rejection approved"
+        : t.includes("denied")
+          ? "Rejection denied"
+          : "Changes requested",
+      accent: colors.warning,
+      iconBg: colors.warningBg,
+      icon: "chatbubble-outline",
+    };
+  }
+  if (t.startsWith("task_")) {
+    return {
+      label: "Task update",
+      accent: colors.info,
+      iconBg: colors.infoBg,
+      icon: "clipboard-outline",
+    };
+  }
+  if (t.startsWith("issue_")) {
+    return {
+      label: "Issue update",
+      accent: colors.warning,
+      iconBg: colors.warningBg,
+      icon: "warning-outline",
+    };
+  }
+  return {
+    label: "Notification",
+    accent: colors.teal,
+    iconBg: "#ECFDF5",
+    icon: "notifications-outline",
+  };
 }
 
-const INITIAL_NOTIFICATIONS: NotificationPreview[] = [
-  {
-    id: 1,
-    category: "Announcement",
-    title: "Holiday schedule updated",
-    body: "Tap to read the full announcement from management.",
-    time: "10m ago",
-    unread: true,
-    accent: colors.teal,
-    iconBg: colors.mint,
-    icon: "megaphone-outline",
-    announcementId: 1,
-  },
-  {
-    id: 2,
-    category: "Overdue task",
-    title: "Generator Oil Level Check",
-    body: "Due yesterday · Tap to open task details",
-    time: "24m ago",
-    unread: true,
-    accent: colors.danger,
-    iconBg: colors.dangerBg,
-    icon: "alert-circle-outline",
-  },
-  {
-    id: 3,
-    category: "Changes requested",
-    title: "HVAC Compressor Inspection",
-    body: "Please add clearer valve photo before resubmitting.",
-    time: "1h ago",
-    unread: false,
-    accent: colors.warning,
-    iconBg: colors.warningBg,
-    icon: "chatbubble-outline",
-  },
-  {
-    id: 4,
-    category: "Attendance",
-    title: "Checked in · In time",
-    body: "08:52 AM · 40 m from Sector 4 Substation",
-    time: "3h ago",
-    unread: false,
-    accent: colors.success,
-    iconBg: colors.successBg,
-    icon: "checkmark-circle-outline",
-  },
-];
-
 export function NotificationsScreen({ navigation }: Props) {
-  const [items, setItems] = useState(INITIAL_NOTIFICATIONS);
-  const unreadItems = items.filter((n) => n.unread);
-  const earlierItems = items.filter((n) => !n.unread);
+  const items = useNotificationStore((s) => s.items);
+  const unreadCount = useNotificationStore((s) => s.unreadCount);
+  const loading = useNotificationStore((s) => s.loading);
+  const error = useNotificationStore((s) => s.error);
+  const fetchNotifications = useNotificationStore((s) => s.fetchNotifications);
+  const markAsRead = useNotificationStore((s) => s.markAsRead);
+  const markAllAsRead = useNotificationStore((s) => s.markAllAsRead);
 
-  const handleMarkAllRead = () => {
-    setItems((prev) => prev.map((n) => ({ ...n, unread: false })));
-  };
+  const [refreshing, setRefreshing] = useState(false);
 
-  const handlePress = (item: NotificationPreview) => {
-    setItems((prev) =>
-      prev.map((n) => (n.id === item.id ? { ...n, unread: false } : n))
-    );
-    // Only announcements have a dedicated details screen
-    if (item.announcementId) {
-      navigation.navigate("AnnouncementDetails", {
-        announcementId: item.announcementId,
-      });
-    }
-  };
-
-  const renderCard = (item: NotificationPreview) => (
-    <AppCard
-      key={item.id}
-      variant="elevated"
-      accentColor={item.unread ? item.accent : undefined}
-      onPress={() => handlePress(item)}
-      style={styles.card}
-    >
-      <View style={styles.row}>
-        <View style={[styles.iconBox, { backgroundColor: item.iconBg }]}>
-          <Ionicons name={item.icon} size={sizes.iconMd} color={item.accent} />
-        </View>
-
-        <View style={styles.content}>
-          <View style={styles.topRow}>
-            <AppText variant="caption" weight="600" style={{ color: item.accent }}>
-              {item.category}
-            </AppText>
-            <View style={styles.timeRow}>
-              <AppText variant="caption" color="muted" tabularNums>
-                {item.time}
-              </AppText>
-              {item.unread ? <View style={styles.unreadDot} /> : null}
-            </View>
-          </View>
-          <AppText variant="subtitle" weight="700" color="text" style={styles.title}>
-            {item.title}
-          </AppText>
-          <AppText variant="bodySm" color="muted" numberOfLines={2}>
-            {item.body}
-          </AppText>
-        </View>
-
-        {item.announcementId ? (
-          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-        ) : null}
-      </View>
-    </AppCard>
+  useFocusEffect(
+    useCallback(() => {
+      void fetchNotifications(50);
+    }, [fetchNotifications])
   );
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await fetchNotifications(50);
+    setRefreshing(false);
+  };
+
+  const isAnnouncement = (item: NotificationItem) =>
+    item.type.toLowerCase() === "announcement" || item.announcement_id != null;
+
+  const handlePress = (item: NotificationItem) => {
+    if (!isAnnouncement(item)) {
+      return;
+    }
+    if (!item.is_read) {
+      void markAsRead(item.id);
+    }
+    navigateFromNotification({
+      type: item.type,
+      related_id: item.related_id,
+      announcement_id: item.announcement_id,
+    });
+  };
+
+  const unreadItems = items.filter((n) => !n.is_read);
+  const earlierItems = items.filter((n) => n.is_read);
+
+  const renderCard = (item: NotificationItem) => {
+    const meta = getNotificationMeta(item.type);
+    const announcementCard = isAnnouncement(item);
+
+    return (
+      <AppCard
+        key={item.id}
+        variant="elevated"
+        accentColor={!item.is_read ? meta.accent : undefined}
+        onPress={announcementCard ? () => handlePress(item) : undefined}
+        style={styles.card}
+      >
+        <View style={styles.row}>
+          <View style={[styles.iconBox, { backgroundColor: meta.iconBg }]}>
+            <Ionicons name={meta.icon} size={sizes.iconMd} color={meta.accent} />
+          </View>
+
+          <View style={styles.content}>
+            <View style={styles.topRow}>
+              <AppText variant="caption" weight="600" style={{ color: meta.accent }}>
+                {meta.label}
+              </AppText>
+              <View style={styles.timeRow}>
+                <AppText variant="caption" color="muted" tabularNums>
+                  {formatRelativeTime(item.created_at)}
+                </AppText>
+                {!item.is_read ? <View style={styles.unreadDot} /> : null}
+              </View>
+            </View>
+            <AppText
+              variant="subtitle"
+              weight={!item.is_read ? "700" : "600"}
+              color="text"
+              style={styles.title}
+            >
+              {item.title}
+            </AppText>
+            <AppText variant="bodySm" color="muted" numberOfLines={2}>
+              {item.body}
+            </AppText>
+          </View>
+
+          {announcementCard ? (
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          ) : null}
+        </View>
+      </AppCard>
+    );
+  };
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -144,40 +181,73 @@ export function NotificationsScreen({ navigation }: Props) {
         title="Notifications"
         onBack={() => navigation.goBack()}
         rightAction={
-          unreadItems.length > 0 ? (
+          unreadCount > 0 ? (
             <AppButton
               title="Mark all read"
               variant="ghost"
               size="sm"
               fullWidth={false}
-              onPress={handleMarkAllRead}
+              onPress={() => {
+                void markAllAsRead();
+              }}
             />
           ) : undefined
         }
       />
 
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-      >
-        {unreadItems.length > 0 ? (
-          <Animated.View entering={FadeInDown.duration(280)} style={styles.section}>
-            <AppText variant="caption" color="muted" style={styles.sectionLabel}>
-              Unread ({unreadItems.length})
-            </AppText>
-            {unreadItems.map(renderCard)}
-          </Animated.View>
-        ) : null}
+      <View style={styles.contentWrap}>
+        <LoadingOverlay
+          visible={loading && !refreshing && items.length === 0}
+          message="Loading notifications..."
+        />
 
-        {earlierItems.length > 0 ? (
-          <Animated.View entering={FadeInDown.delay(60).duration(280)} style={styles.section}>
-            <AppText variant="caption" color="muted" style={styles.sectionLabel}>
-              Earlier
-            </AppText>
-            {earlierItems.map(renderCard)}
-          </Animated.View>
-        ) : null}
-      </ScrollView>
+        {error && !loading ? (
+          <ErrorState
+            message={error}
+            onRetry={() => {
+              void fetchNotifications(50);
+            }}
+          />
+        ) : !loading && items.length === 0 ? (
+          <EmptyState
+            title="You're all caught up"
+            message="Updates about tasks, issues, and announcements will appear here."
+          />
+        ) : (
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => {
+                  void handleRefresh();
+                }}
+                tintColor={colors.teal}
+                colors={[colors.teal]}
+              />
+            }
+          >
+            {unreadItems.length > 0 ? (
+              <View style={styles.section}>
+                <AppText variant="caption" color="muted" style={styles.sectionLabel}>
+                  Unread ({unreadItems.length})
+                </AppText>
+                {unreadItems.map(renderCard)}
+              </View>
+            ) : null}
+
+            {earlierItems.length > 0 ? (
+              <View style={styles.section}>
+                <AppText variant="caption" color="muted" style={styles.sectionLabel}>
+                  Earlier
+                </AppText>
+                {earlierItems.map(renderCard)}
+              </View>
+            ) : null}
+          </ScrollView>
+        )}
+      </View>
     </SafeAreaView>
   );
 }
@@ -186,6 +256,10 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: colors.canvas,
+  },
+  contentWrap: {
+    flex: 1,
+    position: "relative",
   },
   scroll: {
     paddingHorizontal: spacing.lg,

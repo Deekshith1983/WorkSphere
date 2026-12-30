@@ -4,6 +4,7 @@ import { apiClient } from "./apiClient";
 export interface AnnouncementItem {
   id: number;
   sent_by: number;
+  sent_by_name?: string | null;
   target_type: "all" | "individual";
   target_id: number | null;
   target_employee_name: string | null;
@@ -24,6 +25,13 @@ export const announcementService = {
     const response = await apiClient.get<
       ApiSuccessResponse<AnnouncementListResponse>
     >("/announcements/my-announcements", { params });
+    return response.data;
+  },
+
+  async getById(id: number): Promise<ApiSuccessResponse<AnnouncementItem>> {
+    const response = await apiClient.get<ApiSuccessResponse<AnnouncementItem>>(
+      `/announcements/${id}`
+    );
     return response.data;
   },
 };

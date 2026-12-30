@@ -2,15 +2,19 @@ import { useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 
 import { AppButton, AppInput, AppText } from "../../../components";
+import type { AuthStackParamList } from "../../../navigation/navigationTypes";
 import { useAuthStore } from "../../../store/authStore";
 import { colors, radius, sizes, spacing } from "../../../theme";
 import { WorkSphereLogoMark } from "../components/WorkSphereLogoMark";
@@ -18,6 +22,8 @@ import { WorkSphereLogoMark } from "../components/WorkSphereLogoMark";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function LoginScreen() {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<{
@@ -141,6 +147,21 @@ export function LoginScreen() {
                 }
               />
 
+              <Pressable
+                onPress={() => {
+                  clearError();
+                  navigation.navigate("ForgotPassword");
+                }}
+                hitSlop={8}
+                style={styles.forgotLink}
+                accessibilityRole="button"
+                accessibilityLabel="Forgot password"
+              >
+                <AppText variant="bodySm" weight="600" color="teal">
+                  Forgot password?
+                </AppText>
+              </Pressable>
+
               {/* Inline error callout matching style-referance/login */}
               {authError ? (
                 <View style={styles.errorBox} accessibilityRole="alert">
@@ -184,17 +205,6 @@ export function LoginScreen() {
                   />
                 }
               />
-
-              <View style={styles.deviceNote}>
-                <Ionicons
-                  name="shield-checkmark-outline"
-                  size={16}
-                  color={colors.teal}
-                />
-                <AppText variant="caption" color="muted">
-                  One registered phone per employee
-                </AppText>
-              </View>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -292,6 +302,10 @@ const styles = StyleSheet.create({
   },
   form: {
     gap: spacing.lg,
+  },
+  forgotLink: {
+    alignSelf: "flex-end",
+    marginTop: -spacing.sm,
   },
   errorBox: {
     flexDirection: "row",

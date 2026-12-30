@@ -44,6 +44,7 @@ const FULL_SCREEN_TASK_ROUTES = new Set([
   "RejectionRequest",
 ]);
 const FULL_SCREEN_ISSUE_ROUTES = new Set(["ReportIssue"]);
+const FULL_SCREEN_PROFILE_ROUTES = new Set(["ChangePassword"]);
 
 function createSwipeableTab<T extends keyof MainTabParamList>(
   tabName: T,
@@ -183,7 +184,14 @@ export function MainTabNavigator() {
       <Tab.Screen
         name="ProfileTab"
         component={SwipeableProfile}
-        options={{ tabBarLabel: "Profile" }}
+        options={({ route }) => {
+          const focusedRoute = getFocusedRouteNameFromRoute(route) ?? "Profile";
+          const hideBar = FULL_SCREEN_PROFILE_ROUTES.has(focusedRoute);
+          return {
+            tabBarLabel: "Profile",
+            tabBarStyle: hideBar ? { display: "none" } : baseTabBarStyle,
+          };
+        }}
       />
     </Tab.Navigator>
   );

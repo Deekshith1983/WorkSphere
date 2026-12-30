@@ -1,35 +1,46 @@
-import * as Device from "expo-device";
+import * as Application from "expo-application";
 import { Platform } from "react-native";
 
 import { tokenStorage } from "../services/tokenStorage";
 
-function createFallbackRandomSegment(): string {
-  const partA = Math.random().toString(36).slice(2, 10);
-  const partB = Date.now().toString(36);
-  const partC = Math.random().toString(36).slice(2, 10);
-  return `${partB}-${partA}${partC}`;
-}
-
 /**
- * Returns a persistent, per-installation device identifier stored in SecureStore.
- * Used exclusively for WorkSphere's one-device-per-employee binding.
- * Kept separate from the FCM push notification token.
+ * Returns a stable, OS-backed device identifier for WorkSphere's
+ * one-device-per-employee binding (separate from the FCM push token).
+ *
+ * - Android: Application.getAndroidId() — deterministic and survives
+ *   app uninstall, reinstall, and Clear Data.
+ * - iOS: Application.getIosIdForVendorAsync() — stored in Keychain via
+ *   expo-secure-store (which also persists across reinstalls).
  */
 export async function getOrCreateDeviceId(): Promise<string> {
-  const existing = await tokenStorage.getDeviceId();
-  if (existing && existing.trim().length > 0) {
-    return existing.trim();
+  if (Platform.OS === "android") {
+    const androidId = Application.getAndroidId();
+    if (androidId && androidId.trim().length > 0) {
+      const normalized = `ws-android-${androidId.trim()}`;
+      await tokenStorage.setDeviceId(normalized);
+      return normalized;
+    }
   }
 
-  const brand = (Device.brand ?? Platform.OS)
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-  const model = (Device.modelName ?? "device")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "")
-    .slice(0, 12);
+  if (Platform.OS === "ios") {
+    const existing = await tokenStorage.getDeviceId();
+    if (existing && existing.startsWith("ws-ios-")) {
+      return existing;
+    }
+    const iosId = await Application.getIosIdForVendorAsync();
+    if (iosId && iosId.trim().length > 0) {
+      const normalized = `ws-ios-${iosId.trim()}`;
+      await tokenStorage.setDeviceId(normalized);
+      return normalized;
+    }
+  }
 
-  const generated = `ws-${brand || "mobile"}-${model || "phone"}-${createFallbackRandomSegment()}`;
-  await tokenStorage.setDeviceId(generated);
-  return generated;
+  // Fallback for non-mobile environments (e.g. web preview)
+  const stored = await tokenStorage.getDeviceId();
+  if (stored && stored.trim().length > 0) {
+    return stored.trim();
+  }
+  const fallback = `ws-${Platform.OS}-${Date.now().toString(36)}`;
+  await tokenStorage.setDeviceId(fallback);
+  return fallback;
 }

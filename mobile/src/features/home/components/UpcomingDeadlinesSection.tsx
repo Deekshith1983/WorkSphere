@@ -68,7 +68,7 @@ export function UpcomingDeadlinesSection({
         <AppCard variant="outlined" padding="lg" style={styles.emptyCard}>
           <Ionicons name="checkmark-done-outline" size={22} color={colors.teal} />
           <AppText variant="bodySm" color="muted">
-            No upcoming deadlines right now.
+            No deadlines due in the next 2 days.
           </AppText>
         </AppCard>
       ) : (

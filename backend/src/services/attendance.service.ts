@@ -17,9 +17,8 @@ import type {
   ListAttendanceQuery,
   MyAttendanceQuery,
 } from "../validators/attendance.validator";
-import { notificationService } from "./notification.service";
 
-export type DailyAttendanceStatus = "Present" | "Absent";
+export type DailyAttendanceStatus = "Present" | "Incomplete" | "Absent";
 
 export interface AllowedSite {
   source: "task" | "office";
@@ -61,7 +60,9 @@ function computeDailyStatus(
   row?: AttendanceRow,
   _todayStr = todayLocal().dateStr
 ): DailyAttendanceStatus {
-  return row?.check_in_time ? "Present" : "Absent";
+  if (row?.check_in_time && row?.check_out_time) return "Present";
+  if (row?.check_in_time && !row?.check_out_time) return "Incomplete";
+  return "Absent";
 }
 
 function formatAttendance(row: AttendanceRow): AttendanceResponse {
@@ -233,28 +234,6 @@ export const attendanceService = {
 
     const created = formatAttendance(attendanceRepository.findById(recordId)!);
 
-    notificationService.dispatchSafely(
-      notificationService.notifyUser(employeeId, {
-        type: isLate ? "attendance_late" : "attendance_checked_in",
-        title: isLate ? "Late Check-in Recorded" : "Checked In",
-        body: isLate
-          ? `Check-in recorded at ${timeStr} (Late) at ${site.label}.`
-          : `Check-in recorded at ${timeStr} at ${site.label}.`,
-        relatedId: created.id,
-      })
-    );
-
-    if (isLate) {
-      notificationService.dispatchSafely(
-        notificationService.notifyAdmins({
-          type: "attendance_late",
-          title: "Late Attendance",
-          body: `Employee #${employeeId} checked in late at ${timeStr}.`,
-          relatedId: created.id,
-        })
-      );
-    }
-
     return { ...created, matched_site: site, distance_m: distanceM };
   },
 
@@ -304,15 +283,6 @@ export const attendanceService = {
     });
 
     const updated = formatAttendance(attendanceRepository.findById(existing.id)!);
-
-    notificationService.dispatchSafely(
-      notificationService.notifyUser(employeeId, {
-        type: "attendance_checked_out",
-        title: "Checked Out",
-        body: `Check-out recorded at ${timeStr}. Working hours: ${updated.working_hours ?? 0}h.`,
-        relatedId: updated.id,
-      })
-    );
 
     return { ...updated, matched_site: site, distance_m: distanceM };
   },

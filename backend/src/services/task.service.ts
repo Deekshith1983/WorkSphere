@@ -476,7 +476,27 @@ export const taskService = {
       employeeId,
       "Task accepted"
     );
-    return formatTask(getTaskOrThrow(taskId));
+    const updated = formatTask(getTaskOrThrow(taskId));
+
+    // When an employee accepts a converted issue-task, notify ONLY the original reporter
+    if (updated.issue_id) {
+      const linkedIssue = issueRepository.findById(updated.issue_id);
+      if (linkedIssue) {
+        issueRepository.updateById(linkedIssue.id, { status: "in_progress" });
+        if (linkedIssue.reported_by !== employeeId) {
+          notificationService.dispatchSafely(
+            notificationService.notifyUser(linkedIssue.reported_by, {
+              type: "issue_in_progress",
+              title: "Issue In Progress",
+              body: `Your reported issue "${linkedIssue.title}" is now in progress.`,
+              relatedId: linkedIssue.id,
+            })
+          );
+        }
+      }
+    }
+
+    return updated;
   },
 
   requestRejection(
@@ -659,27 +679,21 @@ export const taskService = {
     );
     const updated = formatTask(getTaskOrThrow(taskId));
     if (updated.issue_id) {
-      issueRepository.updateById(updated.issue_id, { status: "in_progress" });
       const linkedIssue = issueRepository.findById(updated.issue_id);
-      if (linkedIssue && linkedIssue.reported_by !== employeeId) {
-        notificationService.dispatchSafely(
-          notificationService.notifyUser(linkedIssue.reported_by, {
-            type: "issue_in_progress",
-            title: "Issue In Progress",
-            body: `Work has started on your reported issue "${linkedIssue.title}".`,
-            relatedId: linkedIssue.id,
-          })
-        );
+      if (linkedIssue && linkedIssue.status !== "in_progress") {
+        issueRepository.updateById(updated.issue_id, { status: "in_progress" });
+        if (linkedIssue.reported_by !== employeeId) {
+          notificationService.dispatchSafely(
+            notificationService.notifyUser(linkedIssue.reported_by, {
+              type: "issue_in_progress",
+              title: "Issue In Progress",
+              body: `Work has started on your reported issue "${linkedIssue.title}".`,
+              relatedId: linkedIssue.id,
+            })
+          );
+        }
       }
     }
-    notificationService.dispatchSafely(
-      notificationService.notifyAdmins({
-        type: "task_started",
-        title: "Task Started",
-        body: `Employee #${employeeId} started: ${updated.title}`,
-        relatedId: updated.id,
-      })
-    );
     return updated;
   },
 
@@ -707,14 +721,6 @@ export const taskService = {
       status: task.status,
       note: input.note,
     });
-    notificationService.dispatchSafely(
-      notificationService.notifyAdmins({
-        type: "task_progress_updated",
-        title: "Task Progress Updated",
-        body: `Progress update on "${task.title}": ${input.note.slice(0, 120)}`,
-        relatedId: task.id,
-      })
-    );
     return taskRepository.findUpdates(taskId);
   },
 

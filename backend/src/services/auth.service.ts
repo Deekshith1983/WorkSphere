@@ -1,13 +1,24 @@
+import jwt from "jsonwebtoken";
+
+import { env } from "../config/env";
+import { emailService } from "./email.service";
 import { securityRepository, userRepository } from "../repositories";
 import { AppError } from "../utils/appError";
 import {
   hashPassword,
   sanitizeUser,
   signAccessToken,
+  signPasswordResetToken,
   verifyPassword,
+  verifyPasswordResetToken,
   type SafeUser,
 } from "../utils/auth";
-import type { ChangePasswordInput, LoginInput } from "../validators/auth.validator";
+import type {
+  ChangePasswordInput,
+  ForgotPasswordInput,
+  LoginInput,
+  ResetPasswordInput,
+} from "../validators/auth.validator";
 
 export interface LoginResult {
   access_token: string;
@@ -145,6 +156,12 @@ export const authService = {
           "INVALID_CURRENT_PASSWORD"
         );
       }
+      if (input.current_password === input.new_password) {
+        throw AppError.badRequest(
+          "New password must be different from current password.",
+          "SAME_AS_CURRENT_PASSWORD"
+        );
+      }
     }
 
     const newHash = await hashPassword(input.new_password);
@@ -174,5 +191,91 @@ export const authService = {
     }
 
     return { must_change_password: false };
+  },
+
+  async forgotPassword(input: ForgotPasswordInput): Promise<{
+    email: string;
+    expires_in: string;
+    email_sent?: boolean;
+    reset_token?: string;
+    reset_link?: string;
+  }> {
+    const user = userRepository.findByEmail(input.email);
+    const expiresIn = "15m";
+
+    // Never leak whether an email exists in the system
+    if (!user || user.is_active !== 1) {
+      return { email: input.email, expires_in: expiresIn };
+    }
+
+    const { token } = signPasswordResetToken(user.id);
+    const delivery = await emailService.sendPasswordResetEmail({
+      to: user.email,
+      name: user.name,
+      role: user.role,
+      token,
+      expiresIn,
+    });
+
+    if (env.NODE_ENV !== "production") {
+      return {
+        email: user.email,
+        expires_in: expiresIn,
+        email_sent: delivery.sent,
+        reset_token: token,
+        reset_link: delivery.resetLink,
+      };
+    }
+
+    return { email: user.email, expires_in: expiresIn };
+  },
+
+  async resetPassword(input: ResetPasswordInput): Promise<void> {
+    let payload;
+    try {
+      payload = verifyPasswordResetToken(input.token);
+    } catch (error) {
+      if (error instanceof jwt.TokenExpiredError) {
+        throw AppError.unauthorized(
+          "Reset link has expired. Please request a new one.",
+          "RESET_TOKEN_EXPIRED"
+        );
+      }
+      throw AppError.unauthorized(
+        "Invalid or malformed reset link.",
+        "RESET_TOKEN_INVALID"
+      );
+    }
+
+    if (securityRepository.isTokenRevoked(payload.jti)) {
+      throw AppError.unauthorized(
+        "This reset link has already been used. Please request a new one.",
+        "RESET_TOKEN_USED"
+      );
+    }
+
+    const user = userRepository.findById(payload.sub);
+    if (!user || user.is_active !== 1) {
+      throw AppError.notFound("Account not found or inactive.", "USER_NOT_FOUND");
+    }
+
+    const reusesCurrent = await verifyPassword(
+      input.new_password,
+      user.password_hash
+    );
+    if (reusesCurrent) {
+      throw AppError.badRequest(
+        "New password must be different from your current password.",
+        "SAME_AS_CURRENT_PASSWORD"
+      );
+    }
+
+    const newHash = await hashPassword(input.new_password);
+    userRepository.updateById(user.id, {
+      password_hash: newHash,
+      must_change_password: 0,
+    });
+
+    securityRepository.revokeToken(payload.jti);
   },
 };

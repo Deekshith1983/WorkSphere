@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -21,7 +18,7 @@ import {
 import type { TasksStackParamList } from "../../../navigation/navigationTypes";
 import { isApiError } from "../../../services/apiError";
 import { taskService, type MyTaskItem } from "../../../services/taskService";
-import { colors, radius, spacing, typography } from "../../../theme";
+import { colors, spacing } from "../../../theme";
 import {
   getTaskGroup,
   type TaskFilterKey,
@@ -35,22 +32,8 @@ import {
 } from "../components/TaskFilterChips";
 
 type Props = NativeStackScreenProps<TasksStackParamList, "MyTasks">;
-type SortKey = "deadline" | "recent" | "priority_high" | "priority_low";
 
 const GROUP_ORDER: TaskGroupKey[] = ["Overdue", "Today", "Later", "Completed"];
-
-const SORT_OPTIONS: Array<{ key: SortKey; label: string }> = [
-  { key: "deadline", label: "Nearest deadline" },
-  { key: "recent", label: "Recently assigned" },
-  { key: "priority_high", label: "Highest priority" },
-  { key: "priority_low", label: "Lowest priority" },
-];
-
-const PRIORITY_RANK: Record<string, number> = {
-  High: 3,
-  Medium: 2,
-  Low: 1,
-};
 
 export function MyTasksScreen({ navigation, route }: Props) {
   const [items, setItems] = useState<MyTaskItem[]>([]);
@@ -58,8 +41,6 @@ export function MyTasksScreen({ navigation, route }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<TaskFilterKey>("all");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sortBy, setSortBy] = useState<SortKey>("deadline");
 
   // Apply filter param when navigated from Dashboard pills
   useEffect(() => {
@@ -138,9 +119,7 @@ export function MyTasksScreen({ navigation, route }: Props) {
     ];
   }, [items]);
 
-  const filteredAndSorted = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-
+  const filteredTasks = useMemo(() => {
     const byFilter = items.filter((item) => {
       if (filter === "all") return true;
       if (filter === "overdue") {
@@ -153,61 +132,23 @@ export function MyTasksScreen({ navigation, route }: Props) {
       return item.status === filter;
     });
 
-    const bySearch = q
-      ? byFilter.filter((item) => {
-          const titleMatch = item.title.toLowerCase().includes(q);
-          const descMatch = (item.description ?? "").toLowerCase().includes(q);
-          const issueTitleMatch = (item.original_issue?.title ?? "")
-            .toLowerCase()
-            .includes(q);
-          const issueIdMatch =
-            item.original_issue?.id != null &&
-            `#${item.original_issue.id}`.includes(q);
-          const issueRefMatch =
-            item.issue_id != null && `issue #${item.issue_id}`.includes(q);
-          return (
-            titleMatch ||
-            descMatch ||
-            issueTitleMatch ||
-            issueIdMatch ||
-            issueRefMatch
-          );
-        })
-      : byFilter;
-
-    return [...bySearch].sort((a, b) => {
-      if (sortBy === "recent") {
-        return b.id - a.id;
-      }
-      if (sortBy === "priority_high") {
-        return (
-          (PRIORITY_RANK[b.priority ?? ""] ?? 0) -
-          (PRIORITY_RANK[a.priority ?? ""] ?? 0)
-        );
-      }
-      if (sortBy === "priority_low") {
-        return (
-          (PRIORITY_RANK[a.priority ?? ""] ?? 0) -
-          (PRIORITY_RANK[b.priority ?? ""] ?? 0)
-        );
-      }
+    return [...byFilter].sort((a, b) => {
       const aTime = a.due_at ? new Date(a.due_at).getTime() : Infinity;
       const bTime = b.due_at ? new Date(b.due_at).getTime() : Infinity;
       return aTime - bTime;
     });
-  }, [items, filter, searchQuery, sortBy]);
+  }, [items, filter]);
 
   const groupedSections = useMemo(() => {
     return GROUP_ORDER.map((group) => ({
       group,
-      data: filteredAndSorted.filter(
+      data: filteredTasks.filter(
         (item) => getTaskGroup(item.due_at, item.status, item.is_overdue) === group
       ),
     })).filter((s) => s.data.length > 0);
-  }, [filteredAndSorted]);
+  }, [filteredTasks]);
 
-  const showGrouped =
-    filter === "all" && !searchQuery.trim() && sortBy === "deadline";
+  const showGrouped = filter === "all";
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -217,75 +158,12 @@ export function MyTasksScreen({ navigation, route }: Props) {
         showNotifications
       />
 
-      {/* Search Bar */}
-      <View style={styles.searchWrap}>
-        <View style={styles.searchBox}>
-          <Ionicons name="search-outline" size={18} color={colors.muted} />
-          <TextInput
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholder="Search tasks..."
-            placeholderTextColor={colors.placeholder}
-            style={[typography.bodySm, styles.searchInput]}
-            returnKeyType="search"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          {searchQuery.length > 0 ? (
-            <Pressable
-              onPress={() => setSearchQuery("")}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Clear search"
-            >
-              <Ionicons name="close-circle" size={18} color={colors.muted} />
-            </Pressable>
-          ) : null}
-        </View>
-      </View>
-
       {/* Status Filter Chips */}
       <TaskFilterChips
         options={filterOptions}
         selected={filter}
         onSelect={setFilter}
       />
-
-      {/* Sort Selector */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.sortScroll}
-        contentContainerStyle={styles.sortRow}
-      >
-        <View style={styles.sortLabelWrap}>
-          <Ionicons name="swap-vertical-outline" size={14} color={colors.muted} />
-          <AppText variant="caption" color="muted">
-            Sort:
-          </AppText>
-        </View>
-        {SORT_OPTIONS.map((opt) => {
-          const active = sortBy === opt.key;
-          return (
-            <Pressable
-              key={opt.key}
-              onPress={() => setSortBy(opt.key)}
-              style={[
-                styles.sortChip,
-                active ? styles.sortChipActive : styles.sortChipIdle,
-              ]}
-            >
-              <AppText
-                variant="caption"
-                weight={active ? "700" : "500"}
-                color={active ? "ink" : "muted"}
-              >
-                {opt.label}
-              </AppText>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
 
       <View style={styles.contentWrap}>
         <LoadingOverlay visible={loading && !refreshing} message="Loading tasks..." />
@@ -297,41 +175,22 @@ export function MyTasksScreen({ navigation, route }: Props) {
               void loadTasks(false);
             }}
           />
-        ) : !loading && filteredAndSorted.length === 0 ? (
+        ) : !loading && filteredTasks.length === 0 ? (
           <EmptyState
             title={
-              items.length === 0
-                ? "No tasks assigned"
-                : searchQuery.trim()
-                  ? "No search matches"
-                  : "No matching tasks"
+              items.length === 0 ? "No tasks assigned" : "No matching tasks"
             }
             message={
               items.length === 0
                 ? "Regular and issue-based tasks assigned to you will appear here."
-                : searchQuery.trim()
-                  ? `No tasks match "${searchQuery.trim()}".`
-                  : `There are no tasks under the "${filterOptions.find((f) => f.key === filter)?.label ?? filter}" filter.`
+                : `There are no tasks under the "${filterOptions.find((f) => f.key === filter)?.label ?? filter}" filter.`
             }
-            actionTitle={
-              searchQuery.trim()
-                ? "Clear search"
-                : filter !== "all"
-                  ? "Show all tasks"
-                  : undefined
-            }
-            onAction={
-              searchQuery.trim()
-                ? () => setSearchQuery("")
-                : filter !== "all"
-                  ? () => setFilter("all")
-                  : undefined
-            }
+            actionTitle={filter !== "all" ? "Show all tasks" : undefined}
+            onAction={filter !== "all" ? () => setFilter("all") : undefined}
           />
         ) : (
           <ScrollView
             contentContainerStyle={styles.scroll}
-            keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             refreshControl={
               <RefreshControl
@@ -375,7 +234,7 @@ export function MyTasksScreen({ navigation, route }: Props) {
                     ))}
                   </View>
                 ))
-              : filteredAndSorted.map((item) => (
+              : filteredTasks.map((item) => (
                   <TaskCard
                     key={`${item.item_type}-${item.id}`}
                     item={item}
@@ -398,55 +257,6 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: colors.canvas,
-  },
-  searchWrap: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.sm + 2,
-  },
-  searchBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: radius.input,
-    paddingHorizontal: spacing.md,
-    minHeight: 42,
-  },
-  searchInput: {
-    flex: 1,
-    color: colors.text,
-    paddingVertical: spacing.xs + 2,
-  },
-  sortScroll: {
-    flexGrow: 0,
-  },
-  sortRow: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-    gap: spacing.xs + 2,
-    alignItems: "center",
-  },
-  sortLabelWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    marginRight: 2,
-  },
-  sortChip: {
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 5,
-    borderRadius: radius.full,
-    borderWidth: 1,
-  },
-  sortChipActive: {
-    backgroundColor: colors.surface,
-    borderColor: colors.ink,
-  },
-  sortChipIdle: {
-    backgroundColor: "transparent",
-    borderColor: colors.line,
   },
   contentWrap: {
     flex: 1,
