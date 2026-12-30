@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Alert,
   Image,
@@ -20,25 +20,19 @@ import {
   AppHeader,
   AppInput,
   AppText,
+  AuthenticatedImage,
+  clearAuthenticatedImageCache,
 } from "../../../components";
-import { ENV } from "../../../config/env";
 import type { ProfileStackParamList } from "../../../navigation/navigationTypes";
 import { isApiError } from "../../../services/apiError";
 import {
   employeeService,
   type ProfilePhotoFile,
 } from "../../../services/employeeService";
-import { tokenStorage } from "../../../services/tokenStorage";
 import { useAuthStore } from "../../../store/authStore";
 import { colors, radius, sizes, spacing } from "../../../theme";
 
 type Props = NativeStackScreenProps<ProfileStackParamList, "EditProfile">;
-
-function buildAbsoluteUrl(relativeUrl: string): string {
-  if (relativeUrl.startsWith("http")) return relativeUrl;
-  const origin = ENV.API_BASE_URL.replace(/\/api\/v1\/?$/, "");
-  return `${origin}${relativeUrl.startsWith("/") ? "" : "/"}${relativeUrl}`;
-}
 
 function ReadOnlyField({ label, value }: { label: string; value: string }) {
   return (
@@ -63,21 +57,9 @@ export function EditProfileScreen({ navigation }: Props) {
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const [token, setToken] = useState<string | null>(null);
-  const [photoFailed, setPhotoFailed] = useState(false);
   const [photoVersion, setPhotoVersion] = useState(0);
   const [pickedPhoto, setPickedPhoto] = useState<ProfilePhotoFile | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    void tokenStorage.getAccessToken().then((t) => {
-      if (active) setToken(t);
-    });
-    return () => {
-      active = false;
-    };
-  }, [user?.id]);
 
   const toPhotoFile = (
     asset: ImagePicker.ImagePickerAsset,
@@ -147,9 +129,9 @@ export function EditProfileScreen({ navigation }: Props) {
     setPhotoBusy(true);
     try {
       const res = await employeeService.uploadProfilePhoto(pickedPhoto);
+      clearAuthenticatedImageCache("/files/profile-photo/");
       updateUser(res.data);
       setPickedPhoto(null);
-      setPhotoFailed(false);
       setPhotoVersion((v) => v + 1);
       Alert.alert("Updated", "Your profile photo has been updated.");
     } catch (err) {
@@ -175,9 +157,9 @@ export function EditProfileScreen({ navigation }: Props) {
             setPhotoBusy(true);
             try {
               const res = await employeeService.deleteProfilePhoto();
+              clearAuthenticatedImageCache("/files/profile-photo/");
               updateUser(res.data);
               setPickedPhoto(null);
-              setPhotoFailed(false);
               setPhotoVersion((v) => v + 1);
             } catch (err) {
               Alert.alert(
@@ -233,11 +215,6 @@ export function EditProfileScreen({ navigation }: Props) {
     }
   };
 
-  const existingPhotoUrl =
-    user?.profile_photo_url && token && !photoFailed
-      ? `${buildAbsoluteUrl(user.profile_photo_url)}?v=${photoVersion}`
-      : null;
-
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <AppHeader
@@ -273,15 +250,16 @@ export function EditProfileScreen({ navigation }: Props) {
                     source={{ uri: pickedPhoto.uri }}
                     style={styles.avatarImage}
                   />
-                ) : existingPhotoUrl ? (
-                  <Image
-                    key={existingPhotoUrl}
-                    source={{
-                      uri: existingPhotoUrl,
-                      headers: { Authorization: `Bearer ${token}` },
-                    }}
+                ) : user?.profile_photo_url ? (
+                  <AuthenticatedImage
+                    url={user.profile_photo_url}
+                    cacheKey={photoVersion}
                     style={styles.avatarImage}
-                    onError={() => setPhotoFailed(true)}
+                    fallback={
+                      <AppText variant="h2" color="onInk">
+                        {user?.initials ?? "WS"}
+                      </AppText>
+                    }
                   />
                 ) : (
                   <AppText variant="h2" color="onInk">

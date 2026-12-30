@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   Alert,
-  Image,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -12,21 +11,19 @@ import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { AppButton, AppCard, AppHeader, AppText } from "../../../components";
-import { ENV } from "../../../config/env";
+import {
+  AppButton,
+  AppCard,
+  AppHeader,
+  AppText,
+  AuthenticatedImage,
+} from "../../../components";
 import type { ProfileStackParamList } from "../../../navigation/navigationTypes";
 import { employeeService } from "../../../services/employeeService";
-import { tokenStorage } from "../../../services/tokenStorage";
 import { useAuthStore } from "../../../store/authStore";
 import { colors, radius, sizes, spacing } from "../../../theme";
 
 type Props = NativeStackScreenProps<ProfileStackParamList, "Profile">;
-
-function buildAbsoluteUrl(relativeUrl: string): string {
-  if (relativeUrl.startsWith("http")) return relativeUrl;
-  const origin = ENV.API_BASE_URL.replace(/\/api\/v1\/?$/, "");
-  return `${origin}${relativeUrl.startsWith("/") ? "" : "/"}${relativeUrl}`;
-}
 
 function DetailRow({
   label,
@@ -63,19 +60,7 @@ export function ProfileScreen({ navigation }: Props) {
   const isSubmitting = useAuthStore((s) => s.isSubmitting);
 
   const [refreshing, setRefreshing] = useState(false);
-  const [token, setToken] = useState<string | null>(null);
-  const [photoFailed, setPhotoFailed] = useState(false);
   const [photoVersion, setPhotoVersion] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    void tokenStorage.getAccessToken().then((t) => {
-      if (active) setToken(t);
-    });
-    return () => {
-      active = false;
-    };
-  }, [user?.id]);
 
   const loadProfile = useCallback(
     async (isRefresh = false) => {
@@ -83,7 +68,6 @@ export function ProfileScreen({ navigation }: Props) {
       try {
         const res = await employeeService.getMe();
         updateUser(res.data);
-        setPhotoFailed(false);
         setPhotoVersion((v) => v + 1);
       } catch {
         // Keep displaying current authenticated profile on transient failures
@@ -127,11 +111,6 @@ export function ProfileScreen({ navigation }: Props) {
         : "—";
   const statusLabel = user?.is_active === false ? "Inactive" : "Active";
 
-  const photoUrl =
-    user?.profile_photo_url && token && !photoFailed
-      ? `${buildAbsoluteUrl(user.profile_photo_url)}?v=${photoVersion}`
-      : null;
-
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <AppHeader
@@ -158,15 +137,16 @@ export function ProfileScreen({ navigation }: Props) {
         <AppCard variant="hero" padding="xl">
           <View style={styles.identityRow}>
             <View style={styles.avatar}>
-              {photoUrl ? (
-                <Image
-                  key={photoUrl}
-                  source={{
-                    uri: photoUrl,
-                    headers: { Authorization: `Bearer ${token}` },
-                  }}
+              {user?.profile_photo_url ? (
+                <AuthenticatedImage
+                  url={user.profile_photo_url}
+                  cacheKey={photoVersion}
                   style={styles.avatarImage}
-                  onError={() => setPhotoFailed(true)}
+                  fallback={
+                    <AppText variant="h2" color="onInk">
+                      {initials}
+                    </AppText>
+                  }
                 />
               ) : (
                 <AppText variant="h2" color="onInk">

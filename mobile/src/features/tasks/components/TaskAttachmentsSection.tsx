@@ -1,7 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
-  ActivityIndicator,
-  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -10,9 +8,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { AppCard, AppText } from "../../../components";
-import { ENV } from "../../../config/env";
-import { tokenStorage } from "../../../services/tokenStorage";
+import { AppCard, AppText, AuthenticatedImage } from "../../../components";
 import { colors, radius, spacing } from "../../../theme";
 import { formatShortDate } from "../../../utils/taskUtils";
 
@@ -27,35 +23,12 @@ export interface TaskAttachmentsSectionProps {
   title?: string;
 }
 
-function buildAbsoluteUrl(relativeUrl: string): string {
-  if (relativeUrl.startsWith("http")) return relativeUrl;
-  const origin = ENV.API_BASE_URL.replace(/\/api\/v1\/?$/, "");
-  return `${origin}${relativeUrl.startsWith("/") ? "" : "/"}${relativeUrl}`;
-}
-
 export function TaskAttachmentsSection({
   attachments,
   title = "Attachments",
 }: TaskAttachmentsSectionProps) {
-  const [token, setToken] = useState<string | null>(null);
-  const [tokenLoaded, setTokenLoaded] = useState(false);
-  const [failedIds, setFailedIds] = useState<Record<number, boolean>>({});
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void tokenStorage
-      .getAccessToken()
-      .then((t) => {
-        if (active) setToken(t);
-      })
-      .finally(() => {
-        if (active) setTokenLoaded(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const [retrySeed, setRetrySeed] = useState(0);
 
   const previewItem =
     previewIndex !== null ? (attachments[previewIndex] ?? null) : null;
@@ -84,57 +57,42 @@ export function TaskAttachmentsSection({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.row}
         >
-          {attachments.map((att, index) => {
-            const hasFailed = Boolean(failedIds[att.id]);
-            const imageUri = buildAbsoluteUrl(att.url);
-
-            return (
-              <Pressable
-                key={att.id}
-                onPress={() => {
-                  if (token && !hasFailed) {
-                    setPreviewIndex(index);
-                  }
-                }}
-                style={styles.thumbCard}
-                accessibilityRole="button"
-                accessibilityLabel={`Preview photo ${index + 1}`}
-              >
-                <View style={styles.thumbBox}>
-                  {!tokenLoaded ? (
-                    <ActivityIndicator size="small" color={colors.teal} />
-                  ) : !token || hasFailed ? (
-                    <View style={styles.fallbackBox}>
+          {attachments.map((att, index) => (
+            <Pressable
+              key={att.id}
+              onPress={() => setPreviewIndex(index)}
+              style={styles.thumbCard}
+              accessibilityRole="button"
+              accessibilityLabel={`Preview photo ${index + 1}`}
+            >
+              <View style={styles.thumbBox}>
+                <AuthenticatedImage
+                  url={att.url}
+                  cacheKey={retrySeed > 0 ? retrySeed : undefined}
+                  style={styles.thumb}
+                  resizeMode="cover"
+                  fallback={
+                    <Pressable
+                      onPress={() => setRetrySeed((s) => s + 1)}
+                      style={styles.fallbackBox}
+                    >
                       <Ionicons
-                        name="image-outline"
-                        size={20}
+                        name="refresh-outline"
+                        size={18}
                         color={colors.muted}
                       />
                       <AppText variant="caption" color="muted">
-                        Unavailable
+                        Tap to retry
                       </AppText>
-                    </View>
-                  ) : (
-                    <Image
-                      key={`${att.id}-${token}`}
-                      source={{
-                        uri: imageUri,
-                        headers: { Authorization: `Bearer ${token}` },
-                      }}
-                      style={styles.thumb}
-                      resizeMode="cover"
-                      onError={() =>
-                        setFailedIds((prev) => ({ ...prev, [att.id]: true }))
-                      }
-                    />
-                  )}
-                </View>
-                <AppText variant="caption" color="muted" numberOfLines={1}>
-                  {formatShortDate(att.uploaded_at)}
-                </AppText>
-              </Pressable>
-            );
-          })}
+                    </Pressable>
+                  }
+                />
+              </View>
+              <AppText variant="caption" color="muted" numberOfLines={1}>
+                {formatShortDate(att.uploaded_at)}
+              </AppText>
+            </Pressable>
+          ))}
         </ScrollView>
       )}
 
@@ -151,7 +109,7 @@ export function TaskAttachmentsSection({
             <AppText variant="bodySm" weight="600" style={styles.modalTitle}>
               {previewIndex !== null
                 ? `${previewIndex + 1} / ${attachments.length} · ${formatShortDate(
-                    previewItem?.uploaded_at,
+                    previewItem?.uploaded_at
                   )}`
                 : ""}
             </AppText>
@@ -167,15 +125,27 @@ export function TaskAttachmentsSection({
           </View>
 
           <View style={styles.modalImageWrap}>
-            {previewItem && token ? (
-              <Image
-                key={`preview-${previewItem.id}-${token}`}
-                source={{
-                  uri: buildAbsoluteUrl(previewItem.url),
-                  headers: { Authorization: `Bearer ${token}` },
-                }}
+            {previewItem ? (
+              <AuthenticatedImage
+                url={previewItem.url}
+                cacheKey={retrySeed > 0 ? retrySeed : undefined}
                 style={styles.modalImage}
                 resizeMode="contain"
+                fallback={
+                  <Pressable
+                    onPress={() => setRetrySeed((s) => s + 1)}
+                    style={styles.modalFallback}
+                  >
+                    <Ionicons
+                      name="refresh-outline"
+                      size={28}
+                      color="#FFFFFF"
+                    />
+                    <AppText variant="bodySm" style={styles.modalTitle}>
+                      Unable to load photo. Tap to retry.
+                    </AppText>
+                  </Pressable>
+                }
               />
             ) : null}
           </View>
@@ -189,27 +159,30 @@ export function TaskAttachmentsSection({
                       ? null
                       : prev === 0
                         ? attachments.length - 1
-                        : prev - 1,
+                        : prev - 1
                   )
                 }
                 style={styles.navBtn}
                 accessibilityRole="button"
                 accessibilityLabel="Previous photo"
               >
-                <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+                <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
               </Pressable>
-
               <Pressable
                 onPress={() =>
                   setPreviewIndex((prev) =>
-                    prev === null ? null : (prev + 1) % attachments.length,
+                    prev === null
+                      ? null
+                      : prev === attachments.length - 1
+                        ? 0
+                        : prev + 1
                   )
                 }
                 style={styles.navBtn}
                 accessibilityRole="button"
                 accessibilityLabel="Next photo"
               >
-                <Ionicons name="chevron-forward" size={24} color="#FFFFFF" />
+                <Ionicons name="chevron-forward" size={22} color="#FFFFFF" />
               </Pressable>
             </View>
           ) : null}
@@ -221,7 +194,7 @@ export function TaskAttachmentsSection({
 
 const styles = StyleSheet.create({
   card: {
-    gap: spacing.md,
+    gap: spacing.sm + 2,
   },
   headerRow: {
     flexDirection: "row",
@@ -231,19 +204,20 @@ const styles = StyleSheet.create({
   emptyRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.xs + 2,
-    paddingVertical: spacing.sm,
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
   },
   row: {
-    gap: spacing.md,
+    gap: spacing.sm + 2,
+    paddingVertical: 2,
   },
   thumbCard: {
-    width: 112,
-    gap: spacing.xs,
+    width: 100,
+    gap: 4,
   },
   thumbBox: {
-    width: 112,
-    height: 84,
+    width: 100,
+    height: 100,
     borderRadius: radius.button,
     backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
@@ -253,26 +227,29 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   thumb: {
-    width: "100%",
-    height: "100%",
+    width: 100,
+    height: 100,
   },
   fallbackBox: {
+    width: 100,
+    height: 100,
     alignItems: "center",
     justifyContent: "center",
-    gap: 2,
+    gap: 4,
+    padding: spacing.xs,
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(5, 10, 20, 0.96)",
+    backgroundColor: "rgba(0, 0, 0, 0.94)",
     justifyContent: "space-between",
-    paddingVertical: spacing["3xl"],
-    paddingHorizontal: spacing.lg,
+    paddingTop: 52,
+    paddingBottom: 40,
   },
   modalHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingTop: spacing.lg,
+    paddingHorizontal: spacing.lg,
   },
   modalTitle: {
     color: "#FFFFFF",
@@ -280,32 +257,35 @@ const styles = StyleSheet.create({
   closeBtn: {
     width: 40,
     height: 40,
-    borderRadius: radius.full,
-    backgroundColor: "rgba(255, 255, 255, 0.16)",
+    borderRadius: 20,
+    backgroundColor: "rgba(255, 255, 255, 0.14)",
     alignItems: "center",
     justifyContent: "center",
   },
   modalImageWrap: {
     flex: 1,
-    alignItems: "center",
     justifyContent: "center",
-    marginVertical: spacing.lg,
+    alignItems: "center",
+    paddingHorizontal: spacing.sm,
   },
   modalImage: {
     width: "100%",
     height: "100%",
   },
-  modalNav: {
-    flexDirection: "row",
+  modalFallback: {
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing["2xl"],
-    paddingBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  modalNav: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: spacing.xl,
   },
   navBtn: {
     width: 48,
     height: 48,
-    borderRadius: radius.full,
+    borderRadius: 24,
     backgroundColor: "rgba(255, 255, 255, 0.16)",
     alignItems: "center",
     justifyContent: "center",

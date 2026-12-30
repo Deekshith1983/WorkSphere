@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
-  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -15,19 +14,18 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   AppCard,
   AppText,
+  AuthenticatedImage,
   ErrorState,
   StatusBadge,
   StepDots,
   type WorkSphereStatus,
 } from "../../../components";
-import { ENV } from "../../../config/env";
 import type { IssuesStackParamList } from "../../../navigation/navigationTypes";
 import { isApiError } from "../../../services/apiError";
 import {
   issueService,
   type IssueDetailsResponse,
 } from "../../../services/issueService";
-import { tokenStorage } from "../../../services/tokenStorage";
 import { colors, radius, sizes, spacing } from "../../../theme";
 import { formatDueLabel, formatRelativeTime } from "../../../utils/dateUtils";
 import { formatShortDate, hasCoordinates } from "../../../utils/taskUtils";
@@ -35,12 +33,6 @@ import { LoadingOverlay } from "../../tasks/components/LoadingOverlay";
 import { TaskLocationCard } from "../../tasks/components/TaskLocationCard";
 
 type Props = NativeStackScreenProps<IssuesStackParamList, "IssueDetails">;
-
-function buildAbsoluteUrl(relativeUrl: string): string {
-  if (relativeUrl.startsWith("http")) return relativeUrl;
-  const origin = ENV.API_BASE_URL.replace(/\/api\/v1\/?$/, "");
-  return `${origin}${relativeUrl.startsWith("/") ? "" : "/"}${relativeUrl}`;
-}
 
 function getIssueSteps(status: string): number {
   switch (status) {
@@ -78,14 +70,9 @@ export function IssueDetailsScreen({ navigation, route }: Props) {
   const { issueId } = route.params;
 
   const [issue, setIssue] = useState<IssueDetailsResponse | null>(null);
-  const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    void tokenStorage.getAccessToken().then(setToken);
-  }, []);
 
   const loadIssue = useCallback(
     async (isRefresh = false) => {
@@ -278,14 +265,9 @@ export function IssueDetailsScreen({ navigation, route }: Props) {
                   contentContainerStyle={styles.photoRow}
                 >
                   {issue.attachments.map((att) => (
-                    <Image
+                    <AuthenticatedImage
                       key={att.id}
-                      source={{
-                        uri: buildAbsoluteUrl(att.url),
-                        headers: token
-                          ? { Authorization: `Bearer ${token}` }
-                          : undefined,
-                      }}
+                      url={att.url}
                       style={styles.photoThumb}
                       resizeMode="cover"
                     />

@@ -5,6 +5,7 @@ import type {
   AuthStatus,
   AuthUser,
 } from "../features/auth/types/auth.types";
+import { clearAuthenticatedImageCache } from "../components/AuthenticatedImage";
 import { setUnauthorizedHandler } from "../services/apiClient";
 import { authService } from "../services/authService";
 import { unregisterPushToken } from "../services/pushNotificationService";
@@ -190,6 +191,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     await unregisterPushToken(token ?? undefined);
     await tokenStorage.removeAccessToken();
     useNotificationStore.getState().clear();
+    clearAuthenticatedImageCache();
 
     // Immediately return to Auth so logout never feels stuck even when offline
     set({
@@ -222,6 +224,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
     await tokenStorage.removeAccessToken();
     useNotificationStore.getState().clear();
+    clearAuthenticatedImageCache();
     set({
       user: null,
       status: "unauthenticated",
