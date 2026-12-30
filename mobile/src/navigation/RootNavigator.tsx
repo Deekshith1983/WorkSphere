@@ -13,7 +13,10 @@ import { ChangePasswordScreen } from "../features/auth/screens/ChangePasswordScr
 import { SplashScreen } from "../features/auth/screens/SplashScreen";
 import { NotificationsScreen } from "../features/notifications/screens/NotificationsScreen";
 import { requestPostLoginPermissions } from "../services/permissionsService";
-import { registerForPushNotifications } from "../services/pushNotificationService";
+import {
+  configureForegroundNotificationHandler,
+  registerForPushNotifications,
+} from "../services/pushNotificationService";
 import { useAuthStore } from "../store/authStore";
 import { useNotificationStore } from "../store/notificationStore";
 import { colors } from "../theme";
@@ -72,6 +75,7 @@ export function RootNavigator() {
       return;
     }
 
+    configureForegroundNotificationHandler();
     void refreshUnreadCount();
     // On fresh install / reinstall, prompt Notifications -> Media -> Camera -> Location sequentially,
     // then register the native FCM token if Notifications permission was granted.

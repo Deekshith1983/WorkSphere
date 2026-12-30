@@ -29,7 +29,6 @@ import {
   taskService,
   type TaskDetailsResponse,
 } from "../../../services/taskService";
-import { useAuthStore } from "../../../store/authStore";
 import { colors, radius, sizes, spacing } from "../../../theme";
 import { formatDueLabel } from "../../../utils/dateUtils";
 import { getDisplayTaskStatus } from "../../../utils/taskUtils";
@@ -39,13 +38,11 @@ import {
 } from "../components/AttachmentPickerSection";
 import { LoadingOverlay } from "../components/LoadingOverlay";
 import { TaskAttachmentsSection } from "../components/TaskAttachmentsSection";
-import { TaskHistoryTimeline } from "../components/TaskHistoryTimeline";
 
 type Props = NativeStackScreenProps<TasksStackParamList, "TaskSubmission">;
 
 export function TaskSubmissionScreen({ navigation, route }: Props) {
   const { taskId } = route.params;
-  const user = useAuthStore((s) => s.user);
 
   const [task, setTask] = useState<TaskDetailsResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -293,11 +290,6 @@ export function TaskSubmissionScreen({ navigation, route }: Props) {
                 </AppCard>
               )}
 
-              {/* Previous Updates Timeline */}
-              <TaskHistoryTimeline
-                updates={task.updates}
-                currentUserId={user?.id}
-              />
             </ScrollView>
 
             {canSubmit ? (

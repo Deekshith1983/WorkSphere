@@ -23,6 +23,7 @@ interface AuthState {
   login: (email: string, password: string) => Promise<boolean>;
   changeTemporaryPassword: (newPassword: string) => Promise<boolean>;
   logout: () => Promise<void>;
+  updateUser: (partial: Partial<AuthUser>) => void;
   clearError: () => void;
   handleUnauthorized: (error?: unknown) => Promise<void>;
 }
@@ -205,6 +206,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
     }
   },
+
+  updateUser: (partial) =>
+    set((state) => ({
+      user: state.user ? { ...state.user, ...partial } : null,
+    })),
 
   clearError: () => set({ error: null }),
 

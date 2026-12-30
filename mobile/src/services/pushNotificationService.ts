@@ -1,4 +1,4 @@
-import Constants from "expo-constants";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
@@ -49,13 +49,11 @@ export async function registerForPushNotifications(
     await ensureAndroidChannel();
 
     if (!Device.isDevice) {
-      console.warn("[Push] Skipped: not a physical device.");
       return null;
     }
 
     // Native FCM requires a development/production build (not Expo Go)
-    if (Constants.appOwnership === "expo") {
-      console.warn("[Push] Skipped: running inside Expo Go (no native FCM).");
+    if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) {
       return null;
     }
 
@@ -68,7 +66,6 @@ export async function registerForPushNotifications(
     }
 
     if (finalStatus !== "granted") {
-      console.warn("[Push] Skipped: notification permission is", finalStatus);
       return null;
     }
 
@@ -76,18 +73,15 @@ export async function registerForPushNotifications(
     const fcmToken =
       typeof tokenResult.data === "string" ? tokenResult.data.trim() : "";
     if (!fcmToken) {
-      console.warn("[Push] Skipped: empty FCM token returned.");
       return null;
     }
 
     await notificationService.registerDeviceToken(fcmToken);
     await tokenStorage.setFcmToken(fcmToken);
-    console.log("[Push] FCM token registered:", fcmToken.slice(0, 16) + "...");
 
     return fcmToken;
-  } catch (err) {
+  } catch {
     // Do not block normal app usage if push setup fails or permission is denied
-    console.warn("[Push] Registration failed:", err);
     return null;
   }
 }
