@@ -71,3 +71,37 @@ export function useAssignTask() {
     onSuccess: (_data, vars) => invalidateTasks(qc, vars.id),
   });
 }
+
+export function useReviewTask() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      decision,
+      note,
+      due_at,
+    }: {
+      id: number;
+      decision: "approve" | "request_changes";
+      note?: string;
+      due_at?: string;
+    }) => taskService.review(id, { decision, note, due_at }),
+    onSuccess: (_data, vars) => invalidateTasks(qc, vars.id),
+  });
+}
+
+export function useDecideRejection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      decision,
+      note,
+    }: {
+      id: number;
+      decision: "approve" | "deny";
+      note?: string;
+    }) => taskService.decideRejection(id, { decision, note }),
+    onSuccess: (_data, vars) => invalidateTasks(qc, vars.id),
+  });
+}

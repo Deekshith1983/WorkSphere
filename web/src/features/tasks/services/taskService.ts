@@ -78,4 +78,33 @@ export const taskService = {
     );
     return response.data;
   },
+
+  async review(
+    id: number,
+    payload: {
+      decision: "approve" | "request_changes";
+      note?: string;
+      due_at?: string;
+    }
+  ): Promise<ApiSuccessResponse<TaskItem>> {
+    const response = await apiClient.patch<ApiSuccessResponse<TaskItem>>(
+      `/tasks/${id}/review`,
+      payload
+    );
+    return response.data;
+  },
+
+  async decideRejection(
+    id: number,
+    payload: {
+      decision: "approve" | "deny";
+      note?: string;
+    }
+  ): Promise<ApiSuccessResponse<TaskItem>> {
+    const response = await apiClient.patch<ApiSuccessResponse<TaskItem>>(
+      `/tasks/${id}/rejection-decision`,
+      payload
+    );
+    return response.data;
+  },
 };

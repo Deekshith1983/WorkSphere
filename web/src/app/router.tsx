@@ -15,6 +15,8 @@ import { DashboardPage } from "../features/dashboard/pages/DashboardPage";
 import { EmployeeDetailsPage } from "../features/employees/pages/EmployeeDetailsPage";
 import { EmployeesPage } from "../features/employees/pages/EmployeesPage";
 import { TaskDetailsPage } from "../features/tasks/pages/TaskDetailsPage";
+import { TaskReviewDetailPage } from "../features/tasks/pages/TaskReviewDetailPage";
+import { TaskReviewsPage } from "../features/tasks/pages/TaskReviewsPage";
 import { TasksPage } from "../features/tasks/pages/TasksPage";
 import { AdminLayout } from "../layouts/AdminLayout";
 import { FoundationPage } from "./FoundationPage";
@@ -64,11 +66,20 @@ export const router = createBrowserRouter([
             path: "tasks/:id",
             element: <TaskDetailsPage />,
           },
+          {
+            path: "task-reviews",
+            element: <TaskReviewsPage />,
+          },
+          {
+            path: "task-reviews/:id",
+            element: <TaskReviewDetailPage />,
+          },
           ...ALL_ADMIN_NAV_ITEMS.filter(
             (i) =>
               i.key !== "dashboard" &&
               i.key !== "employees" &&
-              i.key !== "tasks"
+              i.key !== "tasks" &&
+              i.key !== "task-reviews"
           ).map(
             (item) => ({
               path: item.path.slice(1),
