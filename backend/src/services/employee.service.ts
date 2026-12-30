@@ -5,6 +5,7 @@ import path from "path";
 import { env } from "../config/env";
 import type { UserRow } from "../db/types";
 import { notificationRepository, userRepository } from "../repositories";
+import { emailService } from "./email.service";
 import { AppError } from "../utils/appError";
 import { getInitials, hashPassword } from "../utils/auth";
 import type {
@@ -65,6 +66,8 @@ export const employeeService = {
   async createEmployee(input: CreateEmployeeInput): Promise<{
     employee: PublicEmployee;
     temporary_password: string;
+    temporary_password_expires_at: string;
+    credentials_email_sent: boolean;
     password_change_notice: string;
   }> {
     if (userRepository.existsByEmail(input.email)) {
@@ -83,6 +86,7 @@ export const employeeService = {
 
     const tempPassword = input.password ?? generateTemporaryPassword();
     const passwordHash = await hashPassword(tempPassword);
+    const expiresAt = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
 
     const id = userRepository.create({
       employee_code: input.employee_code,
@@ -95,15 +99,34 @@ export const employeeService = {
       device_id: null,
       profile_photo_path: null,
       must_change_password: 1,
+      temp_password_expires_at: expiresAt,
     });
 
     const created = userRepository.findById(id)!;
 
+    let credentialsEmailSent = false;
+    try {
+      const emailResult = await emailService.sendEmployeeCredentialsEmail({
+        to: created.email,
+        name: created.name,
+        employeeCode: created.employee_code ?? input.employee_code,
+        designation: created.designation,
+        temporaryPassword: tempPassword,
+        expiresAt,
+      });
+      credentialsEmailSent = emailResult.sent;
+    } catch (error) {
+      // Never fail employee creation if SMTP delivery fails
+      console.error("Failed to send employee credentials email:", error);
+    }
+
     return {
       employee: toPublicEmployee(created),
       temporary_password: tempPassword,
+      temporary_password_expires_at: expiresAt,
+      credentials_email_sent: credentialsEmailSent,
       password_change_notice:
-        "Share this temporary password securely with the employee. They should change it after logging in via POST /api/v1/auth/change-password.",
+        "This temporary password expires in 2 days. The employee must change it on their first login.",
     };
   },
 

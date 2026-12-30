@@ -76,6 +76,7 @@ async function main() {
     designation: "Administrator",
     device_id: null,
     profile_photo_path: null,
+    temp_password_expires_at: null,
   });
 
   console.log(`Admin account created successfully (id=${id}, email=${parsed.data.email}).`);

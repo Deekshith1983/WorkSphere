@@ -1,0 +1,83 @@
+import { createBrowserRouter, Navigate } from "react-router-dom";
+
+import { ModulePlaceholderPage } from "../components/navigation/ModulePlaceholderPage";
+import { ALL_ADMIN_NAV_ITEMS } from "../config/navigation";
+import {
+  GuestRoute,
+  ProtectedRoute,
+} from "../features/auth/components/RouteGuards";
+import { ForgotPasswordPage } from "../features/auth/pages/ForgotPasswordPage";
+import { LoginPage } from "../features/auth/pages/LoginPage";
+import { PasswordChangedPage } from "../features/auth/pages/PasswordChangedPage";
+import { ResetLinkSentPage } from "../features/auth/pages/ResetLinkSentPage";
+import { ResetPasswordPage } from "../features/auth/pages/ResetPasswordPage";
+import { DashboardPage } from "../features/dashboard/pages/DashboardPage";
+import { EmployeeDetailsPage } from "../features/employees/pages/EmployeeDetailsPage";
+import { EmployeesPage } from "../features/employees/pages/EmployeesPage";
+import { AdminLayout } from "../layouts/AdminLayout";
+import { FoundationPage } from "./FoundationPage";
+import { NotFoundPage } from "./NotFoundPage";
+
+export const router = createBrowserRouter([
+  // Public auth routes (redirect to /dashboard if already signed in as Admin)
+  {
+    element: <GuestRoute />,
+    children: [
+      { path: "/login", element: <LoginPage /> },
+      { path: "/forgot-password", element: <ForgotPasswordPage /> },
+      { path: "/reset-sent", element: <ResetLinkSentPage /> },
+      { path: "/reset-password", element: <ResetPasswordPage /> },
+      { path: "/password-changed", element: <PasswordChangedPage /> },
+    ],
+  },
+  // Protected Admin routes
+  {
+    element: <ProtectedRoute />,
+    children: [
+      {
+        path: "/",
+        element: <AdminLayout />,
+        children: [
+          {
+            index: true,
+            element: <Navigate to="/dashboard" replace />,
+          },
+          {
+            path: "dashboard",
+            element: <DashboardPage />,
+          },
+          {
+            path: "employees",
+            element: <EmployeesPage />,
+          },
+          {
+            path: "employees/:id",
+            element: <EmployeeDetailsPage />,
+          },
+          ...ALL_ADMIN_NAV_ITEMS.filter(
+            (i) => i.key !== "dashboard" && i.key !== "employees"
+          ).map(
+            (item) => ({
+              path: item.path.slice(1),
+              element: (
+                <ModulePlaceholderPage
+                  title={item.label}
+                  description={item.description}
+                  icon={item.icon}
+                />
+              ),
+            })
+          ),
+          {
+            path: "design-system",
+            element: <FoundationPage />,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    path: "*",
+    element: <NotFoundPage />,
+  },
+]);

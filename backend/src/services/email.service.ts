@@ -100,4 +100,78 @@ export const emailService = {
 
     return { sent: true, resetLink };
   },
+
+  async sendEmployeeCredentialsEmail(options: {
+    to: string;
+    name: string;
+    employeeCode: string;
+    designation: string | null;
+    temporaryPassword: string;
+    expiresAt: string;
+  }): Promise<{ sent: boolean }> {
+    const transporter = getTransporter();
+    if (!transporter) {
+      if (env.NODE_ENV !== "production") {
+        console.log(
+          `[SMTP not configured — new employee credentials] To: ${options.to} (${options.employeeCode})`
+        );
+      }
+      return { sent: false };
+    }
+
+    const roleLine = options.designation
+      ? `Designation: ${options.designation}`
+      : "Role: Employee";
+
+    const expiryFormatted = new Date(options.expiresAt).toLocaleString("en-IN", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: env.OFFICE_TIMEZONE,
+    });
+
+    const html = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #172033;">
+        <h2 style="margin: 0 0 12px; color: #172B4D;">Welcome to WorkSphere</h2>
+        <p style="margin: 0 0 16px; line-height: 1.5; color: #475569;">
+          Hi ${options.name}, your WorkSphere employee account has been created. Use the credentials below to sign in to the <strong>WorkSphere Employee Mobile App</strong>.
+        </p>
+        <div style="background: #F5F7FA; border: 1px solid #E3E8EF; border-radius: 10px; padding: 16px; margin: 16px 0;">
+          <p style="margin: 0 0 8px; font-size: 14px;"><strong>Employee ID:</strong> ${options.employeeCode}</p>
+          <p style="margin: 0 0 8px; font-size: 14px;"><strong>${roleLine}</strong></p>
+          <p style="margin: 0 0 8px; font-size: 14px;"><strong>Email:</strong> ${options.to}</p>
+          <p style="margin: 0 0 8px; font-size: 14px;"><strong>Temporary Password:</strong> <code style="background: #E6F7F5; color: #0F766E; padding: 2px 6px; border-radius: 4px; font-weight: 600;">${options.temporaryPassword}</code></p>
+          <p style="margin: 0; font-size: 13px; color: #B45309;"><strong>Valid until:</strong> ${expiryFormatted} (2 days)</p>
+        </div>
+        <p style="margin: 16px 0 0; font-size: 13px; color: #64748B; line-height: 1.5;">
+          For security, this temporary password expires in <strong>2 days</strong> and you must set a new strong password on your first login.
+          Your account will also bind to your mobile device upon first sign-in.
+        </p>
+      </div>
+    `;
+
+    const text = [
+      `Hi ${options.name},`,
+      ``,
+      `Your WorkSphere employee account has been created.`,
+      ``,
+      `Employee ID: ${options.employeeCode}`,
+      roleLine,
+      `Email: ${options.to}`,
+      `Temporary Password: ${options.temporaryPassword}`,
+      `Valid until: ${expiryFormatted} (2 days)`,
+      ``,
+      `Please sign in using the WorkSphere Employee Mobile App within 2 days.`,
+      `You will be required to change this temporary password on your first login.`,
+    ].join("\n");
+
+    await transporter.sendMail({
+      from: env.EMAIL_FROM,
+      to: options.to,
+      subject: "Your WorkSphere App Login Credentials",
+      text,
+      html,
+    });
+
+    return { sent: true };
+  },
 };

@@ -28,6 +28,7 @@ export interface UserRow {
   device_id: string | null;
   profile_photo_path: string | null;
   must_change_password: number;
+  temp_password_expires_at: string | null;
   is_active: number;
 }
 

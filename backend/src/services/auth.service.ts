@@ -64,6 +64,18 @@ export const authService = {
       );
     }
 
+    // Enforce 2-day first-login window for temporary passwords
+    if (
+      user.must_change_password === 1 &&
+      user.temp_password_expires_at &&
+      new Date(user.temp_password_expires_at).getTime() < Date.now()
+    ) {
+      throw AppError.forbidden(
+        "Your temporary password has expired (2-day first-login limit). Please contact your administrator for a password reset.",
+        "TEMP_PASSWORD_EXPIRED"
+      );
+    }
+
     // Employee single-device binding check
     if (user.role === "employee") {
       const incomingDeviceId = input.device_id?.trim();
@@ -168,6 +180,7 @@ export const authService = {
     userRepository.updateById(user.id, {
       password_hash: newHash,
       must_change_password: 0,
+      temp_password_expires_at: null,
     });
 
     // Always revoke the old access token
@@ -274,6 +287,7 @@ export const authService = {
     userRepository.updateById(user.id, {
       password_hash: newHash,
       must_change_password: 0,
+      temp_password_expires_at: null,
     });
 
     securityRepository.revokeToken(payload.jti);
