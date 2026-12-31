@@ -64,9 +64,11 @@ export function AdminLayout() {
             className={styles.brandLink}
             onClick={() => setMobileOpen(false)}
           >
-            <span className={styles.brandMark} aria-hidden="true">
-              W
-            </span>
+            <img
+              src="/worksphere-logo.png"
+              alt="WorkSphere"
+              className={styles.brandMarkImg}
+            />
             <span className={styles.brandText}>
               <span className={styles.brandName}>WorkSphere</span>
               <span className={styles.brandSub}>Admin Console</span>

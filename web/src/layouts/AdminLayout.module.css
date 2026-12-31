@@ -48,6 +48,14 @@
   flex-shrink: 0;
 }
 
+.brandMarkImg {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
 .brandText {
   display: flex;
   flex-direction: column;

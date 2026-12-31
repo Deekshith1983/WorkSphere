@@ -87,6 +87,14 @@
   font-size: var(--text-sm);
 }
 
+.brandMarkImg {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
 .brandName {
   font-size: var(--text-md);
   font-weight: var(--weight-bold);

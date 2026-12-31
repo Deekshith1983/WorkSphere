@@ -27,7 +27,11 @@ export function AuthLayout({ hero, children, backToLogin }: AuthLayoutProps) {
             </Link>
           )}
           <div className={styles.brand}>
-            <span className={styles.brandMark}>WS</span>
+            <img
+              src="/worksphere-logo.png"
+              alt="WorkSphere"
+              className={styles.brandMarkImg}
+            />
             <div>
               <div className={styles.brandName}>WorkSphere</div>
               <div className={styles.brandSub}>Operations Console</div>
