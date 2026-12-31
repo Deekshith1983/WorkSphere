@@ -124,7 +124,7 @@ export function TaskFormModal({
         radius_m: 250,
       });
     }
-  }, [open, task, reset]);
+  }, [open, task, reset, defaultAssigneeId, excludedEmployeeIds]);
 
   const lat = useWatch({ control, name: "latitude" });
   const lng = useWatch({ control, name: "longitude" });

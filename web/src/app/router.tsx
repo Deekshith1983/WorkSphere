@@ -1,7 +1,5 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 
-import { ModulePlaceholderPage } from "../components/navigation/ModulePlaceholderPage";
-import { ALL_ADMIN_NAV_ITEMS } from "../config/navigation";
 import {
   GuestRoute,
   ProtectedRoute,
@@ -109,29 +107,6 @@ export const router = createBrowserRouter([
             path: "settings",
             element: <SettingsPage />,
           },
-          ...ALL_ADMIN_NAV_ITEMS.filter(
-            (i) =>
-              i.key !== "dashboard" &&
-              i.key !== "employees" &&
-              i.key !== "tasks" &&
-              i.key !== "task-reviews" &&
-              i.key !== "attendance" &&
-              i.key !== "issues" &&
-              i.key !== "announcements" &&
-              i.key !== "reports" &&
-              i.key !== "settings"
-          ).map(
-            (item) => ({
-              path: item.path.slice(1),
-              element: (
-                <ModulePlaceholderPage
-                  title={item.label}
-                  description={item.description}
-                  icon={item.icon}
-                />
-              ),
-            })
-          ),
           {
             path: "design-system",
             element: <FoundationPage />,

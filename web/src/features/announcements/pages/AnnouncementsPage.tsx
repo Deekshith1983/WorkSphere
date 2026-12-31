@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { subDays } from "date-fns";
+import { format, subDays } from "date-fns";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import toast from "react-hot-toast";
 import {
@@ -61,8 +61,9 @@ export function AnnouncementsPage() {
   const [audienceFilter, setAudienceFilter] =
     useState<AudienceFilter>("all_records");
   const [search, setSearch] = useState("");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  const todayStr = format(new Date(), "yyyy-MM-dd");
+  const [selectedDate, setSelectedDate] = useState(todayStr);
+  const [dateFilterActive, setDateFilterActive] = useState(false);
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
   const [page, setPage] = useState(1);
 
@@ -81,8 +82,8 @@ export function AnnouncementsPage() {
     search: search.trim() || undefined,
     target_type:
       audienceFilter === "all_records" ? undefined : audienceFilter,
-    from_date: fromDate || undefined,
-    to_date: toDate || undefined,
+    from_date: dateFilterActive && selectedDate ? selectedDate : undefined,
+    to_date: dateFilterActive && selectedDate ? selectedDate : undefined,
     page,
     limit: PAGE_LIMIT,
   });
@@ -188,8 +189,8 @@ export function AnnouncementsPage() {
   const resetFilters = () => {
     setAudienceFilter("all_records");
     setSearch("");
-    setFromDate("");
-    setToDate("");
+    setSelectedDate(todayStr);
+    setDateFilterActive(false);
     setSortOrder("newest");
     setPage(1);
   };
@@ -197,8 +198,7 @@ export function AnnouncementsPage() {
   const hasFilters =
     audienceFilter !== "all_records" ||
     search.trim().length > 0 ||
-    fromDate.length > 0 ||
-    toDate.length > 0;
+    dateFilterActive;
 
   return (
     <div className={styles.page}>
@@ -423,22 +423,15 @@ export function AnnouncementsPage() {
               aria-label="Search announcements"
             />
             <DatePicker
-              value={fromDate}
+              value={selectedDate}
               onChange={(e) => {
-                setFromDate(e.target.value);
+                const next = e.target.value;
+                setSelectedDate(next || todayStr);
+                setDateFilterActive(Boolean(next));
                 setPage(1);
               }}
-              aria-label="From date"
-              title="From date"
-            />
-            <DatePicker
-              value={toDate}
-              onChange={(e) => {
-                setToDate(e.target.value);
-                setPage(1);
-              }}
-              aria-label="To date"
-              title="To date"
+              aria-label="Filter by date"
+              title="Filter by date"
             />
             <Select
               value={sortOrder}
