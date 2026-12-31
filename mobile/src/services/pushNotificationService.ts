@@ -97,3 +97,60 @@ export async function unregisterPushToken(accessToken?: string): Promise<void> {
     // Token cleanup is best-effort during logout
   }
 }
+
+function getPresentedNotificationId(
+  data: Record<string, unknown> | undefined
+): number | null {
+  if (!data) return null;
+  const raw = data.notification_id;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+/**
+ * Dismisses any OS status-bar/tray notification(s) whose backend `notification_id`
+ * matches one of the provided IDs.
+ */
+export async function dismissPresentedNotificationsByIds(
+  notificationIds: Iterable<number>
+): Promise<void> {
+  try {
+    const idSet = new Set<number>();
+    for (const id of notificationIds) {
+      if (Number.isInteger(id) && id > 0) idSet.add(id);
+    }
+    if (idSet.size === 0) return;
+
+    const presented = await Notifications.getPresentedNotificationsAsync();
+    const dismissals = presented
+      .filter((item) => {
+        const notifId = getPresentedNotificationId(
+          item.request.content.data as Record<string, unknown> | undefined
+        );
+        return notifId != null && idSet.has(notifId);
+      })
+      .map((item) =>
+        Notifications.dismissNotificationAsync(item.request.identifier)
+      );
+
+    if (dismissals.length > 0) {
+      await Promise.allSettled(dismissals);
+    }
+  } catch {
+    // Best-effort OS tray sync; never block UI or API flows
+  }
+}
+
+export async function dismissPresentedNotificationById(
+  notificationId: number
+): Promise<void> {
+  return dismissPresentedNotificationsByIds([notificationId]);
+}
+
+export async function dismissAllPresentedNotifications(): Promise<void> {
+  try {
+    await Notifications.dismissAllNotificationsAsync();
+  } catch {
+    // Best-effort OS tray sync
+  }
+}

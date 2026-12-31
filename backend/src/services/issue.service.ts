@@ -23,6 +23,10 @@ export interface IssueAttachmentResponse extends IssueAttachmentRow {
 }
 
 export interface IssueResponse extends IssueRow {
+  reported_by_name: string | null;
+  reported_by_code: string | null;
+  assigned_to_name: string | null;
+  assigned_to_code: string | null;
   linked_task_id: number | null;
 }
 
@@ -35,8 +39,16 @@ function formatAttachment(att: IssueAttachmentRow): IssueAttachmentResponse {
 
 function formatIssue(row: IssueRow): IssueResponse {
   const linked = issueRepository.findLinkedTask(row.id);
+  const reporter = userRepository.findById(row.reported_by);
+  const assignee = row.assigned_to
+    ? userRepository.findById(row.assigned_to)
+    : undefined;
   return {
     ...row,
+    reported_by_name: reporter?.name ?? null,
+    reported_by_code: reporter?.employee_code ?? null,
+    assigned_to_name: assignee?.name ?? null,
+    assigned_to_code: assignee?.employee_code ?? null,
     linked_task_id: linked ? linked.id : null,
   };
 }

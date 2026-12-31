@@ -13,10 +13,27 @@ export function formatHeaderDate(now = new Date()): string {
   });
 }
 
+/**
+ * Parses backend timestamps accurately.
+ * SQLite CURRENT_TIMESTAMP produces UTC strings like "2026-12-31 06:01:48"
+ * without a timezone suffix; JS would otherwise misread them as local time.
+ */
+export function parseServerDate(raw: string | null | undefined): Date | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(trimmed)
+    ? `${trimmed.replace(" ", "T")}Z`
+    : trimmed;
+
+  const parsed = new Date(normalized);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
 export function formatTime12h(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
+  const date = parseServerDate(iso);
+  if (!date) return null;
   return date.toLocaleTimeString("en-US", {
     hour: "2-digit",
     minute: "2-digit",
@@ -33,9 +50,8 @@ function isSameCalendarDay(a: Date, b: Date): boolean {
 }
 
 export function formatDueLabel(iso: string | null | undefined): string {
-  if (!iso) return "No deadline";
-  const due = new Date(iso);
-  if (Number.isNaN(due.getTime())) return "No deadline";
+  const due = parseServerDate(iso);
+  if (!due) return "No deadline";
 
   const now = new Date();
   const time = due.toLocaleTimeString("en-US", {
@@ -67,12 +83,15 @@ export function formatDueLabel(iso: string | null | undefined): string {
   return `${datePart} · ${time}`;
 }
 
-export function formatRelativeTime(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return "";
+export function formatRelativeTime(
+  iso: string | null | undefined,
+  nowMs = Date.now()
+): string {
+  const date = parseServerDate(iso);
+  if (!date) return "";
 
-  const diffMin = Math.floor((Date.now() - then) / 60_000);
+  const diffMs = Math.max(0, nowMs - date.getTime());
+  const diffMin = Math.floor(diffMs / 60_000);
   if (diffMin < 1) return "Just now";
   if (diffMin < 60) return `${diffMin}m ago`;
 
@@ -81,9 +100,9 @@ export function formatRelativeTime(iso: string | null | undefined): string {
 
   const diffDays = Math.floor(diffHr / 24);
   if (diffDays === 1) return "Yesterday";
-  if (diffDays < 7) return `${diffDays}d ago`;
+  if (diffDays < 7) return `${diffDays} days ago`;
 
-  return new Date(iso).toLocaleDateString("en-GB", {
+  return date.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
   });

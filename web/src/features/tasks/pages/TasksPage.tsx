@@ -74,7 +74,9 @@ export function TasksPage() {
     limit: 10,
   });
 
-  const items = listQuery.data?.data.items ?? [];
+  const items = (listQuery.data?.data.items ?? []).filter(
+    (t) => t.issue_id == null
+  );
   const pagination = listQuery.data?.data.pagination;
 
   const columns: TableColumn<TaskItem>[] = [

@@ -81,6 +81,7 @@ export interface RecentTaskItem {
   priority: "High" | "Medium" | "Low";
   status: "assigned" | "accepted" | "in_progress" | "submitted" | "approved" | "rejected";
   due_at: string | null;
+  issue_id?: number | null;
   is_overdue: boolean;
   assigned_to_name?: string | null;
 }

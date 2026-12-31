@@ -11,10 +11,13 @@ import { LoginPage } from "../features/auth/pages/LoginPage";
 import { PasswordChangedPage } from "../features/auth/pages/PasswordChangedPage";
 import { ResetLinkSentPage } from "../features/auth/pages/ResetLinkSentPage";
 import { ResetPasswordPage } from "../features/auth/pages/ResetPasswordPage";
+import { AnnouncementsPage } from "../features/announcements/pages/AnnouncementsPage";
 import { AttendancePage } from "../features/attendance/pages/AttendancePage";
 import { DashboardPage } from "../features/dashboard/pages/DashboardPage";
 import { EmployeeDetailsPage } from "../features/employees/pages/EmployeeDetailsPage";
 import { EmployeesPage } from "../features/employees/pages/EmployeesPage";
+import { IssueDetailsPage } from "../features/issues/pages/IssueDetailsPage";
+import { IssuesPage } from "../features/issues/pages/IssuesPage";
 import { TaskDetailsPage } from "../features/tasks/pages/TaskDetailsPage";
 import { TaskReviewDetailPage } from "../features/tasks/pages/TaskReviewDetailPage";
 import { TaskReviewsPage } from "../features/tasks/pages/TaskReviewsPage";
@@ -79,13 +82,27 @@ export const router = createBrowserRouter([
             path: "attendance",
             element: <AttendancePage />,
           },
+          {
+            path: "issues",
+            element: <IssuesPage />,
+          },
+          {
+            path: "issues/:id",
+            element: <IssueDetailsPage />,
+          },
+          {
+            path: "announcements",
+            element: <AnnouncementsPage />,
+          },
           ...ALL_ADMIN_NAV_ITEMS.filter(
             (i) =>
               i.key !== "dashboard" &&
               i.key !== "employees" &&
               i.key !== "tasks" &&
               i.key !== "task-reviews" &&
-              i.key !== "attendance"
+              i.key !== "attendance" &&
+              i.key !== "issues" &&
+              i.key !== "announcements"
           ).map(
             (item) => ({
               path: item.path.slice(1),

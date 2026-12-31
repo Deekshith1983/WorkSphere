@@ -34,11 +34,10 @@ type Props = NativeStackScreenProps<
   "AttendanceHistory"
 >;
 
-type DateFilterKey = "all" | "yesterday" | "week" | "month";
+type DateFilterKey = "all" | "week" | "month";
 
 const FILTER_CHIPS: Array<{ key: DateFilterKey; label: string }> = [
   { key: "all", label: "All" },
-  { key: "yesterday", label: "Yesterday" },
   { key: "week", label: "This Week" },
   { key: "month", label: "This Month" },
 ];
@@ -52,12 +51,6 @@ function getDateRange(filter: DateFilterKey): {
   to_date?: string;
 } {
   const now = new Date();
-  if (filter === "yesterday") {
-    const y = new Date(now);
-    y.setDate(now.getDate() - 1);
-    const d = toYmd(y);
-    return { from_date: d, to_date: d };
-  }
   if (filter === "week") {
     const start = new Date(now);
     start.setDate(now.getDate() - 6);

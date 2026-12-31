@@ -40,6 +40,8 @@ export interface TaskFormModalProps {
   open: boolean;
   task?: TaskItem | null;
   excludedEmployeeIds?: number[];
+  defaultAssigneeId?: number;
+  lockAssignee?: boolean;
   titleOverride?: string;
   onClose: () => void;
   onSaved: (message: string) => void;
@@ -49,6 +51,8 @@ export function TaskFormModal({
   open,
   task,
   excludedEmployeeIds = [],
+  defaultAssigneeId,
+  lockAssignee = false,
   titleOverride,
   onClose,
   onSaved,
@@ -111,7 +115,7 @@ export function TaskFormModal({
       reset({
         title: "",
         description: "",
-        assigned_to: "",
+        assigned_to: defaultAssigneeId ? String(defaultAssigneeId) : "",
         priority: "Medium",
         start_date: todayDateStr(),
         due_at: toLocalDatetimeInput(),
@@ -247,8 +251,14 @@ export function TaskFormModal({
             <Select
               label="Assigned employee"
               required
+              disabled={lockAssignee}
               placeholder="Select active employee"
               options={employeeOptions}
+              helperText={
+                lockAssignee
+                  ? "Pre-selected from this employee's profile."
+                  : undefined
+              }
               error={errors.assigned_to?.message}
               {...register("assigned_to")}
             />

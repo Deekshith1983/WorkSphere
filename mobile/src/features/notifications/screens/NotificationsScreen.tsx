@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
@@ -92,6 +92,13 @@ export function NotificationsScreen({ navigation }: Props) {
   const markAllAsRead = useNotificationStore((s) => s.markAllAsRead);
 
   const [refreshing, setRefreshing] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // Tick every 30s so relative timestamps ("Just now", "1m ago", "1h ago") stay live
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -149,7 +156,7 @@ export function NotificationsScreen({ navigation }: Props) {
               </AppText>
               <View style={styles.timeRow}>
                 <AppText variant="caption" color="muted" tabularNums>
-                  {formatRelativeTime(item.created_at)}
+                  {formatRelativeTime(item.created_at, nowMs)}
                 </AppText>
                 {!item.is_read ? <View style={styles.unreadDot} /> : null}
               </View>

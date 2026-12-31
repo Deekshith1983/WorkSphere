@@ -523,9 +523,11 @@ export function DashboardPage() {
             >
               {tasksQuery.isPending ? (
                 <Skeleton height={140} />
-              ) : tasksQuery.data?.data.items.length ? (
+              ) : tasksQuery.data?.data.items.filter((t) => t.issue_id == null).length ? (
                 <div className={styles.list}>
-                  {tasksQuery.data.data.items.map((t) => (
+                  {tasksQuery.data.data.items
+                    .filter((t) => t.issue_id == null)
+                    .map((t) => (
                     <div key={t.id} className={styles.listRow}>
                       <div className={styles.listText}>
                         <div className={styles.listTitle}>{t.title}</div>
@@ -592,6 +594,16 @@ export function DashboardPage() {
                       <div
                         key={issue.id}
                         className={`${styles.issueCard} ${accentClass}`}
+                        role="button"
+                        tabIndex={0}
+                        style={{ cursor: "pointer" }}
+                        onClick={() => navigate(`/issues/${issue.id}`)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            navigate(`/issues/${issue.id}`);
+                          }
+                        }}
                       >
                         <div className={styles.issueTop}>
                           <span>

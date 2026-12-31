@@ -5,6 +5,11 @@ import {
   notificationService,
   type NotificationItem,
 } from "../services/notificationService";
+import {
+  dismissAllPresentedNotifications,
+  dismissPresentedNotificationById,
+  dismissPresentedNotificationsByIds,
+} from "../services/pushNotificationService";
 
 interface NotificationState {
   items: NotificationItem[];
@@ -35,6 +40,18 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         loading: false,
         error: null,
       });
+
+      // Keep the OS status bar / notification tray synchronized with backend read state
+      if (res.data.unread_count === 0) {
+        void dismissAllPresentedNotifications();
+      } else {
+        const readIds = res.data.items
+          .filter((n) => n.is_read)
+          .map((n) => n.id);
+        if (readIds.length > 0) {
+          void dismissPresentedNotificationsByIds(readIds);
+        }
+      }
     } catch (err) {
       set({
         loading: false,
@@ -49,6 +66,9 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
     try {
       const res = await notificationService.listUnread({ page: 1, limit: 1 });
       set({ unreadCount: res.data.unread_count });
+      if (res.data.unread_count === 0) {
+        void dismissAllPresentedNotifications();
+      }
     } catch {
       // Non-blocking background count sync
     }
@@ -56,10 +76,14 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
 
   markAsRead: async (id: number) => {
     const existing = get().items.find((n) => n.id === id);
-    if (existing?.is_read) return;
+    if (existing?.is_read) {
+      void dismissPresentedNotificationById(id);
+      return;
+    }
 
     try {
       await notificationService.markAsRead(id);
+      void dismissPresentedNotificationById(id);
       set((state) => {
         const updatedItems = state.items.map((n) =>
           n.id === id ? { ...n, is_read: true } : n
@@ -80,6 +104,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
   markAllAsRead: async () => {
     try {
       await notificationService.markAllAsRead();
+      void dismissAllPresentedNotifications();
       set((state) => ({
         items: state.items.map((n) => ({ ...n, is_read: true })),
         unreadCount: 0,

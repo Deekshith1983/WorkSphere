@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import {
-  ArrowRight,
-  KeyRound,
+  CalendarCheck2,
   Pencil,
+  Plus,
   RotateCcw,
   Smartphone,
 } from "lucide-react";
@@ -19,14 +19,20 @@ import {
 import { Avatar } from "../../../components/ui/Avatar";
 import {
   Badge,
+  DerivedOverdueBadge,
+  PriorityBadge,
   StatusBadge,
   type AttendanceStatus,
+  type TaskStatus,
 } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { Card, InfoCard } from "../../../components/ui/Card";
 import { isApiError } from "../../../services/apiError";
 import { useAttendanceList } from "../../attendance/hooks/useAttendance";
 import type { AttendanceRecord } from "../../attendance/types/attendance.types";
+import { TaskFormModal } from "../../tasks/components/TaskFormModal";
+import { useTasksList } from "../../tasks/hooks/useTasks";
+import type { TaskItem } from "../../tasks/types/task.types";
 import { EditEmployeeModal } from "../components/EmployeeFormModal";
 import {
   useEmployeeDetails,
@@ -34,8 +40,9 @@ import {
   useResetEmployeeDevice,
   useToggleEmployeeStatus,
 } from "../hooks/useEmployees";
-import { employeeService } from "../services/employeeService";
 import styles from "./EmployeeDetailsPage.module.css";
+
+type HistoryFilter = "all" | "overdue" | "in_progress" | "completed";
 
 export function EmployeeDetailsPage() {
   const { id } = useParams();
@@ -44,16 +51,18 @@ export function EmployeeDetailsPage() {
 
   const detailQuery = useEmployeeDetails(employeeId);
   const perfQuery = useEmployeePerformance(employeeId);
+  const tasksQuery = useTasksList({ assigned_to: employeeId, limit: 100 });
   const resetDeviceMutation = useResetEmployeeDevice();
   const toggleStatusMutation = useToggleEmployeeStatus();
 
   const [editOpen, setEditOpen] = useState(false);
   const [resetDeviceOpen, setResetDeviceOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
-  const [resetPwdOpen, setResetPwdOpen] = useState(false);
-  const [sendingReset, setSendingReset] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyPage, setHistoryPage] = useState(1);
+  const [taskFilter, setTaskFilter] = useState<HistoryFilter>("all");
+  const [assignTaskOpen, setAssignTaskOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
 
   const historyQuery = useAttendanceList(
     {
@@ -66,6 +75,48 @@ export function EmployeeDetailsPage() {
 
   const emp = detailQuery.data?.data;
   const perf = perfQuery.data?.data.employee;
+
+  const allEmployeeTasks = useMemo(
+    () => tasksQuery.data?.data.items ?? [],
+    [tasksQuery.data?.data.items]
+  );
+
+  const taskCounts = useMemo(() => {
+    let overdue = 0;
+    let inProgress = 0;
+    let completed = 0;
+    for (const t of allEmployeeTasks) {
+      if (t.status === "approved") completed += 1;
+      else if (t.status === "in_progress") inProgress += 1;
+      if (
+        t.is_overdue &&
+        t.status !== "submitted" &&
+        t.status !== "approved"
+      ) {
+        overdue += 1;
+      }
+    }
+    return {
+      all: allEmployeeTasks.length,
+      overdue,
+      inProgress,
+      completed,
+      open: allEmployeeTasks.length - completed,
+    };
+  }, [allEmployeeTasks]);
+
+  const filteredTasks = useMemo(() => {
+    return allEmployeeTasks.filter((t) => {
+      if (taskFilter === "overdue") {
+        return (
+          t.is_overdue && t.status !== "submitted" && t.status !== "approved"
+        );
+      }
+      if (taskFilter === "in_progress") return t.status === "in_progress";
+      if (taskFilter === "completed") return t.status === "approved";
+      return true;
+    });
+  }, [allEmployeeTasks, taskFilter]);
 
   if (detailQuery.isPending) {
     return (
@@ -122,20 +173,80 @@ export function EmployeeDetailsPage() {
     }
   };
 
-  const handleSendPasswordReset = async () => {
-    setSendingReset(true);
-    try {
-      await employeeService.sendPasswordResetEmail(emp.email);
-      toast.success(`Password reset link sent to ${emp.email}.`);
-      setResetPwdOpen(false);
-    } catch (err) {
-      toast.error(
-        isApiError(err) ? err.message : "Unable to send password reset email."
-      );
-    } finally {
-      setSendingReset(false);
-    }
-  };
+  const taskColumns: TableColumn<TaskItem>[] = [
+    {
+      key: "task",
+      header: "Task",
+      render: (t) => {
+        const isOver =
+          t.is_overdue && t.status !== "submitted" && t.status !== "approved";
+        const cellClass = [
+          styles.taskCell,
+          isOver
+            ? styles.taskOverdue
+            : t.status === "approved"
+              ? styles.taskDone
+              : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        return (
+          <div className={cellClass}>
+            <div className={styles.taskTitle}>{t.title}</div>
+            <div className={styles.taskMeta}>#TSK-{t.id}</div>
+          </div>
+        );
+      },
+    },
+    {
+      key: "priority",
+      header: "Priority",
+      render: (t) => <PriorityBadge priority={t.priority} />,
+    },
+    {
+      key: "deadline",
+      header: "Deadline",
+      render: (t) => {
+        const isOver =
+          t.is_overdue && t.status !== "submitted" && t.status !== "approved";
+        return (
+          <div style={{ display: "grid", gap: 4 }}>
+            <span className="tabular-nums" style={{ fontSize: "var(--text-xs)" }}>
+              {new Date(t.due_at).toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "short",
+              })}
+              ,{" "}
+              {new Date(t.due_at).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </span>
+            {isOver && <DerivedOverdueBadge />}
+          </div>
+        );
+      },
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (t) =>
+        t.status !== "rejected" ? (
+          <StatusBadge
+            status={t.status as TaskStatus}
+            labelOverride={
+              t.status === "approved"
+                ? "Completed"
+                : t.status === "submitted"
+                  ? "Pending proof"
+                  : undefined
+            }
+          />
+        ) : (
+          <Badge label="Released" tone="neutral" />
+        ),
+    },
+  ];
 
   return (
     <div className={styles.page}>
@@ -154,13 +265,23 @@ export function EmployeeDetailsPage() {
             <Button
               variant="outline"
               size="sm"
-              leftIcon={<RotateCcw size={14} />}
-              disabled={!emp.has_device_registered}
-              onClick={() => setResetDeviceOpen(true)}
+              leftIcon={<CalendarCheck2 size={14} />}
+              onClick={() => {
+                setHistoryPage(1);
+                setHistoryOpen(true);
+              }}
             >
-              Reset device
+              View Attendance History
             </Button>
             <Button
+              variant={emp.is_active ? "destructive" : "primary"}
+              size="sm"
+              onClick={() => setStatusOpen(true)}
+            >
+              {emp.is_active ? "Deactivate" : "Activate"}
+            </Button>
+            <Button
+              variant="outline"
               size="sm"
               leftIcon={<Pencil size={14} />}
               onClick={() => setEditOpen(true)}
@@ -195,27 +316,25 @@ export function EmployeeDetailsPage() {
             <div className={styles.heroStats}>
               <div>
                 <div className={styles.heroStatVal}>
-                  {perf ? perf.total_tasks : "—"}
-                </div>
-                <div className={styles.heroStatLabel}>Tasks (Month)</div>
-              </div>
-              <div>
-                <div className={styles.heroStatVal}>
-                  {perf ? perf.approved_tasks : "—"}
-                </div>
-                <div className={styles.heroStatLabel}>Approved</div>
-              </div>
-              <div>
-                <div className={styles.heroStatVal}>
                   {perf ? perf.present_days : "—"}
                 </div>
-                <div className={styles.heroStatLabel}>Present Days</div>
+                <div className={styles.heroStatLabel}>Present days</div>
+              </div>
+              <div>
+                <div className={styles.heroStatVal}>
+                  {taskCounts.completed}
+                </div>
+                <div className={styles.heroStatLabel}>Completed</div>
+              </div>
+              <div>
+                <div className={styles.heroStatVal}>{taskCounts.open}</div>
+                <div className={styles.heroStatLabel}>Open tasks</div>
               </div>
             </div>
           </section>
 
           <InfoCard
-            title="Profile & Contact"
+            title="Profile & contact"
             headerAction={
               <Button variant="ghost" size="sm" onClick={() => setEditOpen(true)}>
                 Edit
@@ -223,8 +342,8 @@ export function EmployeeDetailsPage() {
             }
             items={[
               { label: "Employee ID", value: emp.employee_code ?? "—" },
-              { label: "Email", value: emp.email },
-              { label: "Phone", value: emp.phone ?? "Not set" },
+              { label: "Work email", value: emp.email },
+              { label: "Phone number", value: emp.phone ?? "Not set" },
               {
                 label: "First-login password",
                 value: emp.must_change_password ? (
@@ -236,14 +355,14 @@ export function EmployeeDetailsPage() {
             ]}
           />
 
-          <Card title="Registered Device">
+          <Card title="Registered device">
             <div className={styles.deviceBox}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                 <Smartphone size={18} color="var(--color-primary)" />
                 <strong style={{ fontSize: "var(--text-sm)" }}>
                   {emp.has_device_registered
-                    ? "Device Bound"
-                    : "No Device Bound"}
+                    ? "Verified · Bound"
+                    : "Not Bound"}
                 </strong>
               </span>
               <Badge
@@ -252,9 +371,8 @@ export function EmployeeDetailsPage() {
               />
             </div>
             <p className={styles.deviceNote}>
-              WorkSphere enforces one registered device per employee. Resetting
-              clears the current binding and push tokens so they can sign in on
-              a replacement phone.
+              Resetting clears the device binding so {emp.name.split(" ")[0]}{" "}
+              can sign in on a replacement phone.
             </p>
             <Button
               variant="outline"
@@ -269,91 +387,102 @@ export function EmployeeDetailsPage() {
           </Card>
         </div>
 
-        {/* Right column */}
+        {/* Right column: Task history matching design reference */}
         <div className={styles.rightCol}>
-          <Card
-            title="Current Month Performance"
-            subtitle={
-              perfQuery.data?.data.range
-                ? `${perfQuery.data.data.range.from_date} to ${perfQuery.data.data.range.to_date}`
-                : "Task & attendance summary"
+          <DataTable
+            columns={taskColumns}
+            data={filteredTasks}
+            rowKey={(t) => t.id}
+            loading={tasksQuery.isPending}
+            error={
+              tasksQuery.isError
+                ? isApiError(tasksQuery.error)
+                  ? tasksQuery.error.message
+                  : "Unable to load task history."
+                : null
             }
-            headerAction={
-              <Button
-                variant="ghost"
-                size="sm"
-                rightIcon={<ArrowRight size={14} />}
-                onClick={() => navigate("/tasks")}
-              >
-                Go to Tasks
-              </Button>
-            }
-          >
-            {perf ? (
-              <div className={styles.perfGrid}>
-                <div className={styles.perfBox}>
-                  <div className={styles.perfValue}>{perf.total_tasks}</div>
-                  <div className={styles.perfLabel}>Total Tasks</div>
+            onRetry={() => void tasksQuery.refetch()}
+            emptyTitle="No tasks found"
+            emptyDescription={`No tasks match the selected filter for ${emp.name}.`}
+            toolbar={
+              <div style={{ width: "100%", display: "grid", gap: "var(--space-3)" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "var(--space-3)",
+                  }}
+                >
+                  <div>
+                    <h2 style={{ fontSize: "var(--text-md)", color: "var(--color-primary)" }}>
+                      Task history
+                    </h2>
+                    <p style={{ fontSize: "var(--text-xs)", color: "var(--color-text-secondary)", marginTop: 2 }}>
+                      Recent and active assignments for {emp.name}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    leftIcon={<Plus size={14} />}
+                    onClick={() => setAssignTaskOpen(true)}
+                  >
+                    Assign task
+                  </Button>
                 </div>
-                <div className={styles.perfBox}>
-                  <div className={styles.perfValue}>{perf.in_progress_tasks}</div>
-                  <div className={styles.perfLabel}>In Progress</div>
-                </div>
-                <div className={styles.perfBox}>
-                  <div className={styles.perfValue}>{perf.submitted_tasks}</div>
-                  <div className={styles.perfLabel}>Submitted</div>
-                </div>
-                <div className={styles.perfBox}>
-                  <div className={styles.perfValue}>{perf.overdue_tasks}</div>
-                  <div className={styles.perfLabel}>Overdue</div>
-                </div>
-                <div className={styles.perfBox}>
-                  <div className={styles.perfValue}>{perf.present_days}</div>
-                  <div className={styles.perfLabel}>Present Days</div>
-                </div>
-                <div className={styles.perfBox}>
-                  <div className={styles.perfValue}>{perf.incomplete_days}</div>
-                  <div className={styles.perfLabel}>Incomplete Days</div>
+
+                <div className={styles.filterPills} role="group" aria-label="Task history filter">
+                  {(
+                    [
+                      { key: "all", label: `All (${taskCounts.all})` },
+                      { key: "overdue", label: `Overdue (${taskCounts.overdue})` },
+                      {
+                        key: "in_progress",
+                        label: `In Progress (${taskCounts.inProgress})`,
+                      },
+                      {
+                        key: "completed",
+                        label: `Completed (${taskCounts.completed})`,
+                      },
+                    ] as const
+                  ).map((p) => (
+                    <button
+                      key={p.key}
+                      type="button"
+                      onClick={() => setTaskFilter(p.key)}
+                      className={`${styles.pill} ${
+                        taskFilter === p.key ? styles.pillActive : ""
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
                 </div>
               </div>
-            ) : (
-              <Skeleton height={120} />
+            }
+            rowActions={(t) => (
+              <div className={styles.actionsInline}>
+                {t.status !== "approved" && t.status !== "in_progress" ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setEditingTask(t)}
+                  >
+                    Edit
+                  </Button>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => navigate(`/tasks/${t.id}`)}
+                  >
+                    View
+                  </Button>
+                )}
+              </div>
             )}
-          </Card>
-
-          <Card
-            title="Account Security & Actions"
-            subtitle="Administrative controls for this employee"
-          >
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-3)" }}>
-              <Button
-                variant="outline"
-                size="sm"
-                leftIcon={<KeyRound size={14} />}
-                onClick={() => setResetPwdOpen(true)}
-              >
-                Send Password Reset Email
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                rightIcon={<ArrowRight size={14} />}
-                onClick={() => {
-                  setHistoryPage(1);
-                  setHistoryOpen(true);
-                }}
-              >
-                View Attendance History
-              </Button>
-              <Button
-                variant={emp.is_active ? "destructive" : "primary"}
-                size="sm"
-                onClick={() => setStatusOpen(true)}
-              >
-                {emp.is_active ? "Deactivate Account" : "Activate Account"}
-              </Button>
-            </div>
-          </Card>
+          />
         </div>
       </div>
 
@@ -362,6 +491,22 @@ export function EmployeeDetailsPage() {
         employee={emp}
         onClose={() => setEditOpen(false)}
         onUpdated={() => toast.success("Employee details updated.")}
+      />
+
+      <TaskFormModal
+        open={assignTaskOpen}
+        defaultAssigneeId={emp.id}
+        lockAssignee
+        titleOverride={`Assign Task to ${emp.name}`}
+        onClose={() => setAssignTaskOpen(false)}
+        onSaved={(msg) => toast.success(msg)}
+      />
+
+      <TaskFormModal
+        open={Boolean(editingTask)}
+        task={editingTask}
+        onClose={() => setEditingTask(null)}
+        onSaved={(msg) => toast.success(msg)}
       />
 
       <ConfirmDialog
@@ -392,16 +537,6 @@ export function EmployeeDetailsPage() {
             : `${emp.name} will regain access to the WorkSphere mobile app.`
         }
         confirmLabel={emp.is_active ? "Deactivate" : "Activate"}
-      />
-
-      <ConfirmDialog
-        open={resetPwdOpen}
-        onClose={() => setResetPwdOpen(false)}
-        onConfirm={() => void handleSendPasswordReset()}
-        loading={sendingReset}
-        title="Send password reset email?"
-        description={`We'll email a single-use 15-minute password reset link to ${emp.email}. Their existing password will remain hidden.`}
-        confirmLabel="Send reset link"
       />
 
       <Modal
