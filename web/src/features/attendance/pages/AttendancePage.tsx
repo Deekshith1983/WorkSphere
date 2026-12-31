@@ -4,7 +4,6 @@ import "leaflet/dist/leaflet.css";
 import {
   AlertCircle,
   CalendarCheck2,
-  Clock,
   Eye,
   MapPin,
   RefreshCw,
@@ -82,7 +81,10 @@ function AttendanceMapPreview({ record }: { record: AttendanceRecord }) {
       ? record.check_in_longitude!
       : record.check_out_longitude!;
 
-    const map = L.map(ref.current, { center: [centerLat, centerLng], zoom: 15 });
+    const map = L.map(ref.current, {
+      center: [centerLat, centerLng],
+      zoom: 15,
+    });
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "&copy; OpenStreetMap",
     }).addTo(map);
@@ -132,7 +134,12 @@ function AttendanceMapPreview({ record }: { record: AttendanceRecord }) {
 
   if (!hasIn && !hasOut) {
     return (
-      <p style={{ fontSize: "var(--text-sm)", color: "var(--color-text-secondary)" }}>
+      <p
+        style={{
+          fontSize: "var(--text-sm)",
+          color: "var(--color-text-secondary)",
+        }}
+      >
         No GPS coordinates recorded for this entry.
       </p>
     );
@@ -143,7 +150,9 @@ function AttendanceMapPreview({ record }: { record: AttendanceRecord }) {
 
 export function AttendancePage() {
   const [dateFilter, setDateFilter] = useState(todayStr());
-  const [statusFilter, setStatusFilter] = useState<"" | AttendanceStatusLabel>("");
+  const [statusFilter, setStatusFilter] = useState<"" | AttendanceStatusLabel>(
+    "",
+  );
   const [employeeId, setEmployeeId] = useState("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<AttendanceRecord | null>(null);
@@ -177,7 +186,7 @@ export function AttendancePage() {
     : (summary?.total_active_employees ?? 0);
 
   const dailyMap = new Map(
-    (reportQuery.data?.data.daily ?? []).map((d) => [d.date, d])
+    (reportQuery.data?.data.daily ?? []).map((d) => [d.date, d]),
   );
 
   // Previous 7 days ordered from yesterday backwards (strictly excluding today)
@@ -201,7 +210,10 @@ export function AttendancePage() {
       header: "Employee",
       render: (r) => (
         <div className={styles.empCell}>
-          <Avatar name={r.employee_name ?? `Employee #${r.user_id}`} size="sm" />
+          <Avatar
+            name={r.employee_name ?? `Employee #${r.user_id}`}
+            size="sm"
+          />
           <div>
             <div className={styles.empName}>
               {r.employee_name ?? `Employee #${r.user_id}`}
@@ -222,7 +234,9 @@ export function AttendancePage() {
       render: (r) => (
         <div className="tabular-nums">
           <div>In: {formatTime(r.check_in_time)}</div>
-          <div className={styles.subText}>Out: {formatTime(r.check_out_time)}</div>
+          <div className={styles.subText}>
+            Out: {formatTime(r.check_out_time)}
+          </div>
         </div>
       ),
     },
@@ -285,27 +299,21 @@ export function AttendancePage() {
         }
       />
 
-      <section className={styles.kpiRow} aria-label="Today's attendance summary">
+      <section
+        className={styles.kpiRow}
+        aria-label="Today's attendance summary"
+      >
         <StatCard
           label="Present"
           value={summary?.present ?? 0}
           icon={<CalendarCheck2 size={18} />}
           tone="success"
-          description="Checked in & out"
-        />
-        <StatCard
-          label="Incomplete"
-          value={summary?.incomplete ?? 0}
-          icon={<Clock size={18} />}
-          tone="warning"
-          description="Checked in, awaiting check-out"
         />
         <StatCard
           label="Absent"
           value={summary?.absent ?? 0}
           icon={<AlertCircle size={18} />}
           tone="error"
-          description={`${summary?.upcoming ?? 0} upcoming`}
         />
         <StatCard
           label="Active Employees"
@@ -369,14 +377,16 @@ export function AttendancePage() {
               </Button>
             </div>
 
-            <div className={styles.pills} role="group" aria-label="Status filter">
+            <div
+              className={styles.pills}
+              role="group"
+              aria-label="Status filter"
+            >
               {(
                 [
                   { key: "", label: "All" },
                   { key: "Present", label: "Present" },
-                  { key: "Incomplete", label: "Incomplete" },
                   { key: "Absent", label: "Absent" },
-                  { key: "Upcoming", label: "Upcoming" },
                 ] as const
               ).map((p) => (
                 <button
@@ -433,7 +443,11 @@ export function AttendancePage() {
                 data={trendData}
                 margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#E3E8EF" vertical={false} />
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="#E3E8EF"
+                  vertical={false}
+                />
                 <XAxis
                   dataKey="date"
                   tick={{ fontSize: 12, fill: "#697586" }}
@@ -448,9 +462,24 @@ export function AttendancePage() {
                 />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="present" name="Present" fill="#16865C" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="incomplete" name="Incomplete" fill="#D99024" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="absent" name="Absent" fill="#D94F4F" radius={[4, 4, 0, 0]} />
+                <Bar
+                  dataKey="present"
+                  name="Present"
+                  fill="#16865C"
+                  radius={[4, 4, 0, 0]}
+                />
+                <Bar
+                  dataKey="incomplete"
+                  name="Incomplete"
+                  fill="#D99024"
+                  radius={[4, 4, 0, 0]}
+                />
+                <Bar
+                  dataKey="absent"
+                  name="Absent"
+                  fill="#D94F4F"
+                  radius={[4, 4, 0, 0]}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>

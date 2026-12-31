@@ -7,9 +7,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   Clock,
-  Plus,
   RefreshCw,
-  UserPlus,
   Users,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -175,21 +173,6 @@ export function DashboardPage() {
               onClick={handleRefreshAll}
             >
               Refresh
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<UserPlus size={14} />}
-              onClick={() => navigate("/employees")}
-            >
-              Employees
-            </Button>
-            <Button
-              size="sm"
-              leftIcon={<Plus size={14} />}
-              onClick={() => navigate("/tasks")}
-            >
-              Create Task
             </Button>
           </>
         }
@@ -523,37 +506,38 @@ export function DashboardPage() {
             >
               {tasksQuery.isPending ? (
                 <Skeleton height={140} />
-              ) : tasksQuery.data?.data.items.filter((t) => t.issue_id == null).length ? (
+              ) : tasksQuery.data?.data.items.filter((t) => t.issue_id == null)
+                  .length ? (
                 <div className={styles.list}>
                   {tasksQuery.data.data.items
                     .filter((t) => t.issue_id == null)
                     .map((t) => (
-                    <div key={t.id} className={styles.listRow}>
-                      <div className={styles.listText}>
-                        <div className={styles.listTitle}>{t.title}</div>
-                        <div className={styles.listMeta}>
-                          {t.assigned_to_name ?? "Unassigned"}
-                          {t.due_at ? ` · Due ${t.due_at.slice(0, 10)}` : ""}
+                      <div key={t.id} className={styles.listRow}>
+                        <div className={styles.listText}>
+                          <div className={styles.listTitle}>{t.title}</div>
+                          <div className={styles.listMeta}>
+                            {t.assigned_to_name ?? "Unassigned"}
+                            {t.due_at ? ` · Due ${t.due_at.slice(0, 10)}` : ""}
+                          </div>
+                        </div>
+                        <div
+                          style={{
+                            display: "flex",
+                            gap: 6,
+                            flexWrap: "wrap",
+                            justifyContent: "flex-end",
+                          }}
+                        >
+                          <PriorityBadge priority={t.priority} />
+                          {t.status !== "rejected" && (
+                            <StatusBadge status={t.status as TaskStatus} />
+                          )}
+                          {t.is_overdue &&
+                            t.status !== "submitted" &&
+                            t.status !== "approved" && <DerivedOverdueBadge />}
                         </div>
                       </div>
-                      <div
-                        style={{
-                          display: "flex",
-                          gap: 6,
-                          flexWrap: "wrap",
-                          justifyContent: "flex-end",
-                        }}
-                      >
-                        <PriorityBadge priority={t.priority} />
-                        {t.status !== "rejected" && (
-                          <StatusBadge status={t.status as TaskStatus} />
-                        )}
-                        {t.is_overdue &&
-                          t.status !== "submitted" &&
-                          t.status !== "approved" && <DerivedOverdueBadge />}
-                      </div>
-                    </div>
-                  ))}
+                    ))}
                 </div>
               ) : (
                 <EmptyState title="No tasks created yet" />

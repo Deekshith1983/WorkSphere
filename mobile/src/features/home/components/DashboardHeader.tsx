@@ -1,23 +1,17 @@
 import { Image, Pressable, StyleSheet, View } from "react-native";
 
 import { AppText, NotificationBellButton } from "../../../components";
-import { ENV } from "../../../config/env";
 import type { AuthUser } from "../../auth/types/auth.types";
 import { colors, radius, spacing } from "../../../theme";
 import { formatHeaderDate, getGreeting } from "../../../utils/dateUtils";
+
+const LOGO_SOURCE = require("../../../../assets/worksphere-logo.png");
 
 export interface DashboardHeaderProps {
   user: AuthUser | null;
   unreadCount: number;
   onPressProfile: () => void;
   onPressNotifications: () => void;
-}
-
-function buildPhotoUrl(relativePath: string | null | undefined): string | null {
-  if (!relativePath) return null;
-  if (relativePath.startsWith("http")) return relativePath;
-  const origin = ENV.API_BASE_URL.replace(/\/api\/v1\/?$/, "");
-  return `${origin}${relativePath.startsWith("/") ? "" : "/"}${relativePath}`;
 }
 
 export function DashboardHeader({
@@ -30,8 +24,6 @@ export function DashboardHeader({
   const dateLabel = formatHeaderDate();
   const fullName = user?.name ?? "Employee";
   const designation = user?.designation ?? "Team member";
-  const initials = user?.initials ?? "WS";
-  const photoUrl = buildPhotoUrl(user?.profile_photo_url);
 
   return (
     <View style={styles.container}>
@@ -43,13 +35,11 @@ export function DashboardHeader({
         hitSlop={6}
       >
         <View style={styles.avatar}>
-          {photoUrl ? (
-            <Image source={{ uri: photoUrl }} style={styles.avatarImage} />
-          ) : (
-            <AppText variant="bodySm" weight="700" color="onInk">
-              {initials}
-            </AppText>
-          )}
+          <Image
+            source={LOGO_SOURCE}
+            style={styles.avatarImage}
+            resizeMode="cover"
+          />
         </View>
 
         <View style={styles.textBlock}>

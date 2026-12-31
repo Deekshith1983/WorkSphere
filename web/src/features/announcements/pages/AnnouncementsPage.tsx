@@ -75,13 +75,12 @@ export function AnnouncementsPage() {
   const employeesQuery = useEmployeesList({ is_active: "true", limit: 100 });
   const activeEmployees = useMemo(
     () => employeesQuery.data?.data.items ?? [],
-    [employeesQuery.data]
+    [employeesQuery.data],
   );
 
   const listQuery = useAnnouncementsList({
     search: search.trim() || undefined,
-    target_type:
-      audienceFilter === "all_records" ? undefined : audienceFilter,
+    target_type: audienceFilter === "all_records" ? undefined : audienceFilter,
     from_date: dateFilterActive && selectedDate ? selectedDate : undefined,
     to_date: dateFilterActive && selectedDate ? selectedDate : undefined,
     page,
@@ -131,7 +130,7 @@ export function AnnouncementsPage() {
       items.sort(
         (a, b) =>
           parseAnnouncementDate(a.created_at).getTime() -
-          parseAnnouncementDate(b.created_at).getTime()
+          parseAnnouncementDate(b.created_at).getTime(),
       );
     }
     return items;
@@ -144,7 +143,9 @@ export function AnnouncementsPage() {
       return null;
     }
     const id = Number(pendingValues.target_id);
-    return activeEmployees.find((e) => e.id === id)?.name ?? "Selected employee";
+    return (
+      activeEmployees.find((e) => e.id === id)?.name ?? "Selected employee"
+    );
   }, [pendingValues, activeEmployees]);
 
   const handleConfirmPublish = () => {
@@ -167,7 +168,7 @@ export function AnnouncementsPage() {
               ? `Announcement published and sent to ${count} ${
                   count === 1 ? "employee" : "employees"
                 }.`
-              : "Announcement published successfully."
+              : "Announcement published successfully.",
           );
           setPendingValues(null);
           reset({
@@ -182,7 +183,7 @@ export function AnnouncementsPage() {
           toast.error(normalizeApiError(err).message);
           setPendingValues(null);
         },
-      }
+      },
     );
   };
 
@@ -276,7 +277,7 @@ export function AnnouncementsPage() {
                   }}
                 >
                   <Users size={15} />
-                  Everyone ({activeEmployees.length})
+                  Everyone
                 </button>
                 <button
                   type="button"
@@ -334,9 +335,7 @@ export function AnnouncementsPage() {
                 maxLength={200}
                 error={errors.title?.message}
               />
-              <div className={styles.charCount}>
-                {titleValue.length} / 200
-              </div>
+              <div className={styles.charCount}>{titleValue.length} / 200</div>
             </div>
 
             <div>
@@ -349,9 +348,7 @@ export function AnnouncementsPage() {
                 maxLength={5000}
                 error={errors.body?.message}
               />
-              <div className={styles.charCount}>
-                {bodyValue.length} / 5000
-              </div>
+              <div className={styles.charCount}>{bodyValue.length} / 5000</div>
             </div>
 
             <Button
@@ -559,7 +556,7 @@ export function AnnouncementsPage() {
         description={
           pendingValues
             ? pendingValues.target_type === "all"
-              ? `This will publish "${pendingValues.title.trim()}" and send a push notification to all ${activeEmployees.length} active employees.`
+              ? `This will publish "${pendingValues.title.trim()}" and send a push notification to all employees.`
               : `This will publish "${pendingValues.title.trim()}" and send a push notification to ${selectedEmployeeName}.`
             : ""
         }
