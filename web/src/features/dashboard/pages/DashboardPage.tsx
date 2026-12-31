@@ -217,7 +217,6 @@ export function DashboardPage() {
                     value={overview.employees.active}
                     icon={<Users size={20} />}
                     tone="primary"
-                    description={`${overview.employees.total} total · ${overview.employees.inactive} inactive`}
                   />
                 </button>
                 <button
@@ -230,7 +229,6 @@ export function DashboardPage() {
                     value={`${attendancePct}%`}
                     icon={<CalendarCheck2 size={20} />}
                     tone="success"
-                    description={`${overview.attendance_today.present} present · ${overview.attendance_today.incomplete} incomplete`}
                   />
                 </button>
                 <button
@@ -243,7 +241,6 @@ export function DashboardPage() {
                     value={activeTasksCount}
                     icon={<ClipboardList size={20} />}
                     tone="accent"
-                    description={`${overview.tasks.overdue} overdue · ${overview.tasks.awaiting_review} awaiting review`}
                   />
                 </button>
                 <button
@@ -256,7 +253,6 @@ export function DashboardPage() {
                     value={openIssuesCount}
                     icon={<AlertTriangle size={20} />}
                     tone="warning"
-                    description={`${overview.issues.reported} reported · ${overview.issues.assigned} assigned`}
                   />
                 </button>
               </>
@@ -265,7 +261,7 @@ export function DashboardPage() {
 
           {/* Secondary Operational KPIs */}
           {overview && (
-            <section className={styles.kpiGrid} aria-label="Secondary metrics">
+            <section className={styles.kpiGrid3} aria-label="Secondary metrics">
               <button
                 type="button"
                 className={styles.clickableCard}
@@ -276,7 +272,6 @@ export function DashboardPage() {
                   value={overview.tasks.awaiting_review}
                   icon={<ClipboardCheck size={20} />}
                   tone="primary"
-                  description="Submitted tasks waiting for decision"
                 />
               </button>
               <button
@@ -289,20 +284,6 @@ export function DashboardPage() {
                   value={overview.tasks.overdue}
                   icon={<Clock size={20} />}
                   tone="error"
-                  description="Excludes submitted & approved tasks"
-                />
-              </button>
-              <button
-                type="button"
-                className={styles.clickableCard}
-                onClick={() => navigate("/attendance")}
-              >
-                <StatCard
-                  label="Incomplete Today"
-                  value={overview.attendance_today.incomplete}
-                  icon={<CalendarCheck2 size={20} />}
-                  tone="warning"
-                  description="Checked in, awaiting check-out"
                 />
               </button>
               <button
@@ -315,7 +296,6 @@ export function DashboardPage() {
                   value={overview.attendance_today.absent}
                   icon={<Users size={20} />}
                   tone="error"
-                  description={`${overview.attendance_today.upcoming} upcoming`}
                 />
               </button>
             </section>

@@ -1,6 +1,6 @@
 .page {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--space-5);
 }
 
 .filterRow {
@@ -56,6 +56,12 @@
   gap: var(--space-4);
 }
 
+.kpiGrid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
 .clickableCard {
   text-align: left;
   border: none;
@@ -75,12 +81,14 @@
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
   gap: var(--space-4);
+  align-items: stretch;
 }
 
 .twoCol {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
+  align-items: stretch;
 }
 
 .chartWrap {
@@ -278,7 +286,8 @@
 }
 
 @media (max-width: 1200px) {
-  .kpiGrid {
+  .kpiGrid,
+  .kpiGrid3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .chartsGrid,
@@ -288,7 +297,8 @@
 }
 
 @media (max-width: 640px) {
-  .kpiGrid {
+  .kpiGrid,
+  .kpiGrid3 {
     grid-template-columns: 1fr;
   }
   .donutWrap {
