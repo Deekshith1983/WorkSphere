@@ -16,6 +16,7 @@ export {
   type NotificationBellButtonProps,
 } from "./NotificationBellButton";
 export { PriorityBadge, type PriorityBadgeProps, type PriorityLevel } from "./PriorityBadge";
+export { Skeleton, SkeletonCard, type SkeletonProps } from "./Skeleton";
 export { ScreenPlaceholder, type ScreenPlaceholderProps } from "./ScreenPlaceholder";
 export { StatusBadge, type StatusBadgeProps, type WorkSphereStatus } from "./StatusBadge";
 export { StepDots, type StepDotsProps } from "./StepDots";

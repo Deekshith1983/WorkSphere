@@ -39,6 +39,8 @@ function todayDateStr(): string {
 export interface TaskFormModalProps {
   open: boolean;
   task?: TaskItem | null;
+  excludedEmployeeIds?: number[];
+  titleOverride?: string;
   onClose: () => void;
   onSaved: (message: string) => void;
 }
@@ -46,6 +48,8 @@ export interface TaskFormModalProps {
 export function TaskFormModal({
   open,
   task,
+  excludedEmployeeIds = [],
+  titleOverride,
   onClose,
   onSaved,
 }: TaskFormModalProps) {
@@ -92,7 +96,10 @@ export function TaskFormModal({
       reset({
         title: task.title,
         description: task.description ?? "",
-        assigned_to: String(task.assigned_to),
+        assigned_to:
+          task.assigned_to && !excludedEmployeeIds.includes(task.assigned_to)
+            ? String(task.assigned_to)
+            : "",
         priority: task.priority,
         start_date: task.start_date,
         due_at: toLocalDatetimeInput(task.due_at),
@@ -120,10 +127,16 @@ export function TaskFormModal({
   const radius = useWatch({ control, name: "radius_m" });
   const priority = useWatch({ control, name: "priority" });
 
-  const employeeOptions = (employeesQuery.data?.data.items ?? []).map((emp) => ({
-    value: String(emp.id),
-    label: `${emp.name} (${emp.employee_code ?? `#${emp.id}`})`,
-  }));
+  const employeeOptions = (employeesQuery.data?.data.items ?? []).map((emp) => {
+    const isExcluded = excludedEmployeeIds.includes(emp.id);
+    return {
+      value: String(emp.id),
+      label: `${emp.name} (${emp.employee_code ?? `#${emp.id}`})${
+        isExcluded ? " — Rejection approved" : ""
+      }`,
+      disabled: isExcluded,
+    };
+  });
 
   const submitting =
     createMutation.isPending ||
@@ -134,6 +147,13 @@ export function TaskFormModal({
     setServerError(null);
     const dueIso = new Date(values.due_at).toISOString();
     const assignedId = Number(values.assigned_to);
+
+    if (excludedEmployeeIds.includes(assignedId)) {
+      setServerError(
+        "Cannot reassign to the employee whose rejection request was approved."
+      );
+      return;
+    }
 
     try {
       if (isEdit && task) {
@@ -182,7 +202,7 @@ export function TaskFormModal({
       <Modal
         open={open}
         onClose={onClose}
-        title={isEdit ? "Edit Task" : "Create Task"}
+        title={titleOverride ?? (isEdit ? "Edit Task" : "Create Task")}
         description={
           isEdit
             ? "Update task schedule, priority, location, or assignee."

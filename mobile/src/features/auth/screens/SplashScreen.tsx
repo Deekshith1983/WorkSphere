@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Animated, {
   useAnimatedStyle,
@@ -11,7 +11,7 @@ import Animated, {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 
-import { AppText } from "../../../components";
+import { AppText, Skeleton } from "../../../components";
 import { radius, spacing } from "../../../theme";
 import { WorkSphereLogoMark } from "../components/WorkSphereLogoMark";
 
@@ -62,7 +62,7 @@ export function SplashScreen() {
         </View>
 
         <View style={styles.footer}>
-          <ActivityIndicator size="small" color="#5EEAD4" />
+          <Skeleton width={160} height={5} borderRadius={99} dark />
           <View style={styles.footerTextRow}>
             <Ionicons name="shield-checkmark-outline" size={16} color="#94A3B8" />
             <AppText variant="bodySm" style={styles.footerText}>

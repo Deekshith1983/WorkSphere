@@ -98,12 +98,19 @@ export function TasksPage() {
     {
       key: "assignee",
       header: "Assignee",
-      render: (t) => (
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-          <Avatar name={t.assigned_to_name ?? "Employee"} size="sm" />
-          <span>{t.assigned_to_name ?? `#${t.assigned_to}`}</span>
-        </span>
-      ),
+      render: (t) =>
+        t.assigned_to_name ? (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <Avatar name={t.assigned_to_name} size="sm" />
+            <span>{t.assigned_to_name}</span>
+          </span>
+        ) : t.assigned_to ? (
+          <span>Employee #{t.assigned_to}</span>
+        ) : (
+          <span style={{ color: "var(--color-text-secondary)", fontSize: "var(--text-xs)" }}>
+            Unassigned
+          </span>
+        ),
     },
     {
       key: "priority",

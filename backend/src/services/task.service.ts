@@ -29,6 +29,8 @@ import type {
 const MAX_APPROVED_REJECTIONS_PER_MONTH = 1;
 
 export interface TaskResponse extends TaskRow {
+  assigned_to_name: string | null;
+  assigned_to_code: string | null;
   is_overdue: boolean;
   rejection_status: "none" | "pending" | "approved" | "denied";
 }
@@ -63,8 +65,13 @@ function getRejectionStatus(
 }
 
 function formatTask(task: TaskRow): TaskResponse {
+  const assignee = task.assigned_to
+    ? userRepository.findById(task.assigned_to)
+    : undefined;
   return {
     ...task,
+    assigned_to_name: assignee?.name ?? null,
+    assigned_to_code: assignee?.employee_code ?? null,
     is_overdue: computeIsOverdue(task),
     rejection_status: getRejectionStatus(task.id),
   };

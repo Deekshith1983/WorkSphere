@@ -1,6 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
-import { AppButton, AppCard, AppText } from "../../../components";
+import { AppButton, AppCard, AppText, Skeleton } from "../../../components";
 import { colors, radius, spacing } from "../../../theme";
 import type { TaskCounts } from "../types/dashboard.types";
 
@@ -32,11 +32,14 @@ export function TaskOverviewCard({
 }: TaskOverviewCardProps) {
   if (loading && counts.total === 0) {
     return (
-      <AppCard variant="outlined" padding="lg" style={styles.stateCard}>
-        <ActivityIndicator size="small" color={colors.teal} />
-        <AppText variant="caption" color="muted">
-          Loading task overview...
-        </AppText>
+      <AppCard variant="outlined" padding="lg" style={{ gap: spacing.md }}>
+        <Skeleton width="45%" height={16} />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+          <Skeleton width="48%" height={56} borderRadius={10} />
+          <Skeleton width="48%" height={56} borderRadius={10} />
+          <Skeleton width="48%" height={56} borderRadius={10} />
+          <Skeleton width="48%" height={56} borderRadius={10} />
+        </View>
       </AppCard>
     );
   }

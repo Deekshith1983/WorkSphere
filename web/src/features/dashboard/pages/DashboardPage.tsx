@@ -17,7 +17,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -32,9 +31,7 @@ import {
   Skeleton,
 } from "../../../components/feedback/Feedback";
 import { PageHeader } from "../../../components/navigation/PageHeader";
-import { Avatar } from "../../../components/ui/Avatar";
 import {
-  Badge,
   DerivedOverdueBadge,
   PriorityBadge,
   StatusBadge,
@@ -110,19 +107,19 @@ export function DashboardPage() {
 
   const taskBarData = taskChartSource
     ? [
-        { name: "Assigned", value: taskChartSource.assigned, color: "#315B91" },
-        { name: "Accepted", value: taskChartSource.accepted, color: "#18A999" },
+        { name: "Assigned", value: taskChartSource.assigned, fill: "#315B91" },
+        { name: "Accepted", value: taskChartSource.accepted, fill: "#18A999" },
         {
           name: "In Progress",
           value: taskChartSource.in_progress,
-          color: "#D99024",
+          fill: "#D99024",
         },
         {
           name: "Submitted",
           value: taskChartSource.submitted,
-          color: "#172B4D",
+          fill: "#172B4D",
         },
-        { name: "Approved", value: taskChartSource.approved, color: "#16865C" },
+        { name: "Approved", value: taskChartSource.approved, fill: "#16865C" },
       ]
     : [];
 
@@ -131,17 +128,17 @@ export function DashboardPage() {
         {
           name: "Reported",
           value: overview.issues.reported,
-          color: "#D99024",
+          fill: "#D99024",
         },
         {
           name: "Assigned",
           value: overview.issues.assigned,
-          color: "#315B91",
+          fill: "#315B91",
         },
         {
           name: "In Progress",
           value: overview.issues.in_progress,
-          color: "#18A999",
+          fill: "#18A999",
         },
         {
           name: "Completed",
@@ -149,7 +146,7 @@ export function DashboardPage() {
             overview.issues.completed +
             overview.issues.resolved +
             overview.issues.closed,
-          color: "#16865C",
+          fill: "#16865C",
         },
       ]
     : [];
@@ -449,11 +446,7 @@ export function DashboardPage() {
                         dataKey="value"
                         radius={[6, 6, 0, 0]}
                         maxBarSize={46}
-                      >
-                        {taskBarData.map((entry) => (
-                          <Cell key={entry.name} fill={entry.color} />
-                        ))}
-                      </Bar>
+                      />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -483,13 +476,7 @@ export function DashboardPage() {
                           outerRadius={82}
                           paddingAngle={2}
                           stroke="none"
-                        >
-                          {issueDonutData
-                            .filter((d) => d.value > 0)
-                            .map((entry) => (
-                              <Cell key={entry.name} fill={entry.color} />
-                            ))}
-                        </Pie>
+                        />
                         <Tooltip />
                       </PieChart>
                     </ResponsiveContainer>
@@ -506,7 +493,7 @@ export function DashboardPage() {
                         <span className={styles.legendLeft}>
                           <span
                             className={styles.legendDot}
-                            style={{ backgroundColor: d.color }}
+                            style={{ backgroundColor: d.fill }}
                           />
                           <span>{d.name}</span>
                         </span>
@@ -515,110 +502,6 @@ export function DashboardPage() {
                     ))}
                   </ul>
                 </div>
-              )}
-            </Card>
-          </section>
-
-          {/* Attendance & Employees Overview */}
-          <section className={styles.twoCol}>
-            <Card
-              title="Today's Attendance"
-              subtitle={overview ? `Date: ${overview.date}` : undefined}
-              headerAction={
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  rightIcon={<ArrowRight size={14} />}
-                  onClick={() => navigate("/attendance")}
-                >
-                  View all
-                </Button>
-              }
-            >
-              {!overview ? (
-                <Skeleton height={120} />
-              ) : (
-                <div className={styles.attendanceGrid}>
-                  <div className={styles.attBox}>
-                    <StatusBadge status="present" />
-                    <span className={styles.attCount}>
-                      {overview.attendance_today.present}
-                    </span>
-                  </div>
-                  <div className={styles.attBox}>
-                    <StatusBadge status="incomplete" />
-                    <span className={styles.attCount}>
-                      {overview.attendance_today.incomplete}
-                    </span>
-                  </div>
-                  <div className={styles.attBox}>
-                    <StatusBadge status="absent" />
-                    <span className={styles.attCount}>
-                      {overview.attendance_today.absent}
-                    </span>
-                  </div>
-                  <div className={styles.attBox}>
-                    <StatusBadge status="upcoming" />
-                    <span className={styles.attCount}>
-                      {overview.attendance_today.upcoming}
-                    </span>
-                  </div>
-                </div>
-              )}
-            </Card>
-
-            <Card
-              title="Employee Overview"
-              headerAction={
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  rightIcon={<ArrowRight size={14} />}
-                  onClick={() => navigate("/employees")}
-                >
-                  View all
-                </Button>
-              }
-            >
-              {overview && (
-                <div className={styles.empStats}>
-                  <span>
-                    Total: <strong>{overview.employees.total}</strong>
-                  </span>
-                  <span>
-                    Active: <strong>{overview.employees.active}</strong>
-                  </span>
-                  <span>
-                    Inactive: <strong>{overview.employees.inactive}</strong>
-                  </span>
-                </div>
-              )}
-              {employeesQuery.isPending ? (
-                <Skeleton height={110} />
-              ) : employeesQuery.data?.data.items.length ? (
-                <div className={styles.list}>
-                  {employeesQuery.data.data.items.map((emp) => (
-                    <div key={emp.id} className={styles.listRow}>
-                      <div className={styles.listLeft}>
-                        <Avatar name={emp.name} size="sm" />
-                        <div className={styles.listText}>
-                          <div className={styles.listTitle}>{emp.name}</div>
-                          <div className={styles.listMeta}>
-                            {emp.employee_code ?? "—"} ·{" "}
-                            {emp.designation ?? "Employee"}
-                          </div>
-                        </div>
-                      </div>
-                      <Badge
-                        label={emp.is_active ? "Active" : "Inactive"}
-                        tone={emp.is_active ? "success" : "neutral"}
-                        dot
-                      />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <EmptyState title="No employees registered yet" />
               )}
             </Card>
           </section>

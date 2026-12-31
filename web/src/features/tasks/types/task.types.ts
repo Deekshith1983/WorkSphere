@@ -24,6 +24,7 @@ export interface TaskUpdateItem {
   user_id: number;
   user_name?: string;
   user_role?: "admin" | "employee";
+  status?: string;
   update_type?: string;
   note: string;
   created_at: string;

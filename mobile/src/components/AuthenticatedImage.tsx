@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Image,
   StyleSheet,
   View,
@@ -10,7 +9,7 @@ import {
 } from "react-native";
 
 import { apiClient } from "../services/apiClient";
-import { colors } from "../theme";
+import { Skeleton } from "./Skeleton";
 
 // Small in-memory cache so thumbnails and full-screen previews reuse downloaded images instantly
 const imageDataUriCache = new Map<string, string>();
@@ -148,7 +147,7 @@ export function AuthenticatedImage({
   if (loading) {
     return (
       <View style={[styles.center, style, containerStyle]}>
-        <ActivityIndicator size="small" color={colors.teal} />
+        <Skeleton width="100%" height="100%" borderRadius={0} />
       </View>
     );
   }

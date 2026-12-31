@@ -93,7 +93,7 @@ export function AnnouncementDetailsScreen({ navigation, route }: Props) {
       <View style={styles.contentWrap}>
         <LoadingOverlay
           visible={loading && !refreshing}
-          message="Loading announcement..."
+          variant="detail"
         />
 
         {error && !loading ? (

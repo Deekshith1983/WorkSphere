@@ -34,6 +34,8 @@ export interface AttendanceResponse
     AttendanceRow,
     "is_late" | "check_in_selfie_path" | "check_out_selfie_path"
   > {
+  employee_name: string | null;
+  employee_code: string | null;
   is_late: boolean;
   punctuality: "late" | "in_time" | null;
   status: DailyAttendanceStatus;
@@ -56,12 +58,15 @@ function calculateWorkingHours(row: AttendanceRow): number | null {
 
 function computeDailyStatus(
   _userId: number,
-  _dateStr: string,
+  dateStr: string,
   row?: AttendanceRow,
-  _todayStr = todayLocal().dateStr
+  todayStr = todayLocal().dateStr
 ): DailyAttendanceStatus {
   if (row?.check_in_time && row?.check_out_time) return "Present";
-  if (row?.check_in_time && !row?.check_out_time) return "Incomplete";
+  if (row?.check_in_time && !row?.check_out_time) {
+    // Today's active shift counts as Present; past days without check-out are Incomplete
+    return dateStr === todayStr ? "Present" : "Incomplete";
+  }
   return "Absent";
 }
 
@@ -72,9 +77,12 @@ function formatAttendance(row: AttendanceRow): AttendanceResponse {
     ...rest
   } = row;
   const isLate = row.is_late === 1;
+  const employee = userRepository.findById(row.user_id);
 
   return {
     ...rest,
+    employee_name: employee?.name ?? null,
+    employee_code: employee?.employee_code ?? null,
     is_late: isLate,
     punctuality: row.check_in_time ? (isLate ? "late" : "in_time") : null,
     status: computeDailyStatus(row.user_id, row.date, row),

@@ -1,6 +1,5 @@
 import { useCallback, useState } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -19,6 +18,7 @@ import {
   AppText,
   EmptyState,
   ErrorState,
+  SkeletonCard,
 } from "../../../components";
 import type { RootStackParamList } from "../../../navigation/navigationTypes";
 import {
@@ -239,7 +239,7 @@ export function AnnouncementsScreen({ navigation }: Props) {
             {hasMore ? (
               <View style={styles.loadMoreWrap}>
                 {loadingMore ? (
-                  <ActivityIndicator size="small" color={colors.teal} />
+                  <SkeletonCard lines={1} style={{ width: "100%" }} />
                 ) : (
                   <AppButton
                     title="Load more"

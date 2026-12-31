@@ -10,13 +10,23 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 
 import { ErrorState, Skeleton } from "../../../components/feedback/Feedback";
-import { ConfirmDialog } from "../../../components/feedback/Modal";
+import { ConfirmDialog, Modal } from "../../../components/feedback/Modal";
 import { PageHeader } from "../../../components/navigation/PageHeader";
+import {
+  DataTable,
+  type TableColumn,
+} from "../../../components/table/DataTable";
 import { Avatar } from "../../../components/ui/Avatar";
-import { Badge } from "../../../components/ui/Badge";
+import {
+  Badge,
+  StatusBadge,
+  type AttendanceStatus,
+} from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { Card, InfoCard } from "../../../components/ui/Card";
 import { isApiError } from "../../../services/apiError";
+import { useAttendanceList } from "../../attendance/hooks/useAttendance";
+import type { AttendanceRecord } from "../../attendance/types/attendance.types";
 import { EditEmployeeModal } from "../components/EmployeeFormModal";
 import {
   useEmployeeDetails,
@@ -42,6 +52,17 @@ export function EmployeeDetailsPage() {
   const [statusOpen, setStatusOpen] = useState(false);
   const [resetPwdOpen, setResetPwdOpen] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyPage, setHistoryPage] = useState(1);
+
+  const historyQuery = useAttendanceList(
+    {
+      user_id: employeeId,
+      page: historyPage,
+      limit: 10,
+    },
+    { enabled: historyOpen && Number.isInteger(employeeId) && employeeId > 0 }
+  );
 
   const emp = detailQuery.data?.data;
   const perf = perfQuery.data?.data.employee;
@@ -121,6 +142,8 @@ export function EmployeeDetailsPage() {
       <PageHeader
         title={emp.name}
         description={`${emp.employee_code ?? "—"} · ${emp.designation ?? "Employee"}`}
+        backTo="/employees"
+        backLabel="Back to Employees"
         breadcrumbs={[
           { label: "Admin", to: "/dashboard" },
           { label: "Employees", to: "/employees" },
@@ -315,9 +338,12 @@ export function EmployeeDetailsPage() {
                 variant="outline"
                 size="sm"
                 rightIcon={<ArrowRight size={14} />}
-                onClick={() => navigate("/attendance")}
+                onClick={() => {
+                  setHistoryPage(1);
+                  setHistoryOpen(true);
+                }}
               >
-                View Attendance Records
+                View Attendance History
               </Button>
               <Button
                 variant={emp.is_active ? "destructive" : "primary"}
@@ -377,6 +403,101 @@ export function EmployeeDetailsPage() {
         description={`We'll email a single-use 15-minute password reset link to ${emp.email}. Their existing password will remain hidden.`}
         confirmLabel="Send reset link"
       />
+
+      <Modal
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        title={`${emp.name} — Attendance History`}
+        description={`${emp.employee_code ?? "—"} · Recorded check-in & check-out history`}
+        size="lg"
+        footer={
+          <Button variant="outline" onClick={() => setHistoryOpen(false)}>
+            Close
+          </Button>
+        }
+      >
+        <DataTable
+          columns={
+            [
+              {
+                key: "date",
+                header: "Date",
+                render: (r) => <span className="tabular-nums">{r.date}</span>,
+              },
+              {
+                key: "in",
+                header: "Check-in",
+                render: (r) => (
+                  <span className="tabular-nums">
+                    {r.check_in_time
+                      ? new Date(r.check_in_time).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })
+                      : "—"}
+                  </span>
+                ),
+              },
+              {
+                key: "out",
+                header: "Check-out",
+                render: (r) => (
+                  <span className="tabular-nums">
+                    {r.check_out_time
+                      ? new Date(r.check_out_time).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })
+                      : "—"}
+                  </span>
+                ),
+              },
+              {
+                key: "hours",
+                header: "Hours",
+                align: "right",
+                render: (r) => (
+                  <span className="tabular-nums">
+                    {r.working_hours != null ? `${r.working_hours}h` : "—"}
+                  </span>
+                ),
+              },
+              {
+                key: "status",
+                header: "Status",
+                render: (r) => (
+                  <StatusBadge
+                    status={r.status.toLowerCase() as AttendanceStatus}
+                  />
+                ),
+              },
+            ] as TableColumn<AttendanceRecord>[]
+          }
+          data={historyQuery.data?.data.items ?? []}
+          rowKey={(r) => r.id}
+          loading={historyQuery.isPending}
+          error={
+            historyQuery.isError
+              ? isApiError(historyQuery.error)
+                ? historyQuery.error.message
+                : "Unable to load attendance history."
+              : null
+          }
+          onRetry={() => void historyQuery.refetch()}
+          emptyTitle="No attendance records yet"
+          emptyDescription={`${emp.name} has no recorded attendance history yet.`}
+          pagination={
+            historyQuery.data?.data.pagination
+              ? {
+                  page: historyQuery.data.data.pagination.page,
+                  totalPages: historyQuery.data.data.pagination.total_pages,
+                  totalItems: historyQuery.data.data.pagination.total,
+                  onPageChange: setHistoryPage,
+                }
+              : undefined
+          }
+        />
+      </Modal>
     </div>
   );
 }

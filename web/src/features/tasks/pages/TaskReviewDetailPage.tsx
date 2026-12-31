@@ -16,7 +16,6 @@ import {
 } from "../../../components/feedback/Feedback";
 import { ConfirmDialog, Modal } from "../../../components/feedback/Modal";
 import {
-  Select,
   Textarea,
   TextInput,
 } from "../../../components/forms/FormControls";
@@ -32,9 +31,8 @@ import {
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { isApiError } from "../../../services/apiError";
-import { useEmployeesList } from "../../employees/hooks/useEmployees";
+import { TaskFormModal } from "../components/TaskFormModal";
 import {
-  useAssignTask,
   useDecideRejection,
   useReviewTask,
   useTaskDetails,
@@ -49,12 +47,6 @@ export function TaskReviewDetailPage() {
   const query = useTaskDetails(taskId);
   const reviewMutation = useReviewTask();
   const rejectionMutation = useDecideRejection();
-  const assignMutation = useAssignTask();
-  const employeesQuery = useEmployeesList({
-    is_active: "true",
-    limit: 100,
-    sort_by: "name",
-  });
 
   const [approveOpen, setApproveOpen] = useState(false);
   const [changesOpen, setChangesOpen] = useState(false);
@@ -65,8 +57,8 @@ export function TaskReviewDetailPage() {
   const [rejectDecision, setRejectDecision] = useState<"approve" | "deny" | null>(null);
   const [rejectNote, setRejectNote] = useState("");
 
-  const [reassignOpen, setReassignOpen] = useState(false);
-  const [newAssigneeId, setNewAssigneeId] = useState("");
+  const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [justReleasedEmployeeId, setJustReleasedEmployeeId] = useState<number | null>(null);
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
@@ -102,7 +94,22 @@ export function TaskReviewDetailPage() {
 
   const isSubmitted = task.status === "submitted";
   const hasPendingRejection = task.rejection_status === "pending";
-  const canReassign = task.status === "rejected";
+  const canAssign = task.status === "rejected";
+
+  const rejectedEmployeeIds = Array.from(
+    new Set(
+      [
+        ...task.updates
+          .filter(
+            (u) =>
+              u.status === "rejection_approved" ||
+              u.update_type === "rejection_approved"
+          )
+          .map((u) => u.user_id),
+        ...(justReleasedEmployeeId ? [justReleasedEmployeeId] : []),
+      ].filter((uid) => Number.isInteger(uid) && uid > 0)
+    )
+  );
 
   const handleApproveWork = async () => {
     try {
@@ -146,18 +153,25 @@ export function TaskReviewDetailPage() {
   const handleDecideRejection = async () => {
     if (!rejectDecision) return;
     try {
+      const previousEmployeeId = task.assigned_to;
       await rejectionMutation.mutateAsync({
         id: task.id,
         decision: rejectDecision,
         note: rejectNote.trim() || undefined,
       });
-      toast.success(
-        rejectDecision === "approve"
-          ? "Rejection approved. Employee released from task."
-          : "Rejection denied. Employee remains assigned."
-      );
-      setRejectDecision(null);
-      setRejectNote("");
+      if (rejectDecision === "approve") {
+        toast.success(
+          "Rejection approved. Please assign this task to another employee."
+        );
+        setJustReleasedEmployeeId(previousEmployeeId || null);
+        setRejectDecision(null);
+        setRejectNote("");
+        setAssignModalOpen(true);
+      } else {
+        toast.success("Rejection denied. Employee remains assigned.");
+        setRejectDecision(null);
+        setRejectNote("");
+      }
     } catch (err) {
       toast.error(
         isApiError(err) ? err.message : "Unable to save rejection decision."
@@ -165,32 +179,13 @@ export function TaskReviewDetailPage() {
     }
   };
 
-  const handleReassign = async () => {
-    if (!newAssigneeId) return;
-    try {
-      await assignMutation.mutateAsync({
-        id: task.id,
-        assignedTo: Number(newAssigneeId),
-        note: "Reassigned after approved rejection",
-      });
-      toast.success("Task reassigned successfully.");
-      setReassignOpen(false);
-      navigate("/tasks/" + task.id);
-    } catch (err) {
-      toast.error(isApiError(err) ? err.message : "Unable to reassign task.");
-    }
-  };
-
-  const employeeOptions = (employeesQuery.data?.data.items ?? []).map((e) => ({
-    value: String(e.id),
-    label: `${e.name} (${e.employee_code ?? `#${e.id}`})`,
-  }));
-
   return (
     <div className={styles.page}>
       <PageHeader
         title={task.title}
         description={`#TSK-${task.id} · Review & Decision`}
+        backTo="/task-reviews"
+        backLabel="Back to Task Reviews"
         breadcrumbs={[
           { label: "Admin", to: "/dashboard" },
           { label: "Task Reviews", to: "/task-reviews" },
@@ -237,13 +232,13 @@ export function TaskReviewDetailPage() {
                 </Button>
               </>
             )}
-            {canReassign && (
+            {canAssign && (
               <Button
                 size="sm"
                 leftIcon={<UserCheck size={14} />}
-                onClick={() => setReassignOpen(true)}
+                onClick={() => setAssignModalOpen(true)}
               >
-                Reassign employee
+                Assign task
               </Button>
             )}
           </div>
@@ -463,35 +458,17 @@ export function TaskReviewDetailPage() {
         />
       </Modal>
 
-      <Modal
-        open={reassignOpen}
-        onClose={() => setReassignOpen(false)}
-        title="Reassign Task"
-        size="sm"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setReassignOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              loading={assignMutation.isPending}
-              disabled={!newAssigneeId}
-              onClick={() => void handleReassign()}
-            >
-              Reassign
-            </Button>
-          </>
-        }
-      >
-        <Select
-          label="Select eligible employee"
-          required
-          placeholder="Choose active employee"
-          value={newAssigneeId}
-          onChange={(e) => setNewAssigneeId(e.target.value)}
-          options={employeeOptions}
-        />
-      </Modal>
+      <TaskFormModal
+        open={assignModalOpen}
+        task={task}
+        excludedEmployeeIds={rejectedEmployeeIds}
+        titleOverride="Assign Task"
+        onClose={() => setAssignModalOpen(false)}
+        onSaved={() => {
+          toast.success("Task assigned to employee.");
+          navigate(`/tasks/${task.id}`);
+        }}
+      />
 
       <Modal
         open={Boolean(previewUrl)}

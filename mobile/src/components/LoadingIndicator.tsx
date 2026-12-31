@@ -1,7 +1,7 @@
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { colors, spacing } from "../theme";
-import { AppText } from "./AppText";
+import { Skeleton, SkeletonCard } from "./Skeleton";
 
 export interface LoadingIndicatorProps {
   message?: string;
@@ -9,39 +9,39 @@ export interface LoadingIndicatorProps {
 }
 
 export function LoadingIndicator({
-  message,
   fullScreen = false,
 }: LoadingIndicatorProps) {
   return (
-    <View
-      accessibilityRole="progressbar"
-      accessibilityLabel={message ?? "Loading"}
-      style={[styles.container, fullScreen ? styles.fullScreen : styles.inline]}
-    >
-      <ActivityIndicator size={fullScreen ? "large" : "small"} color={colors.teal} />
-      {message ? (
-        <AppText variant="bodySm" color="muted" style={styles.message}>
-          {message}
-        </AppText>
-      ) : null}
+    <View style={[styles.container, fullScreen ? styles.fullScreen : undefined]}>
+      {fullScreen ? (
+        <View style={styles.stack}>
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={1} />
+        </View>
+      ) : (
+        <View style={styles.inline}>
+          <Skeleton width="65%" height={12} />
+          <Skeleton width="42%" height={12} />
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    alignItems: "center",
-    justifyContent: "center",
+    paddingVertical: spacing.md,
   },
   fullScreen: {
     flex: 1,
     backgroundColor: colors.canvas,
-    padding: spacing["2xl"],
+    paddingHorizontal: spacing.lg,
+  },
+  stack: {
+    gap: spacing.md,
   },
   inline: {
-    paddingVertical: spacing["2xl"],
-  },
-  message: {
-    marginTop: spacing.md,
+    gap: spacing.xs + 2,
   },
 });

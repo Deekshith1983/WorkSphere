@@ -1,7 +1,7 @@
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { AppButton, AppCard, AppText } from "../../../components";
+import { AppButton, AppCard, AppText, Skeleton } from "../../../components";
 import type { TodayAttendanceResponse } from "../../../services/attendanceService";
 import type { MyTaskItem } from "../../../services/taskService";
 import { colors, radius, sizes, spacing } from "../../../theme";
@@ -51,11 +51,14 @@ export function AttendanceHeroCard({
 }: AttendanceHeroCardProps) {
   if (loading && !data) {
     return (
-      <AppCard variant="hero" padding="xl" style={styles.stateCard}>
-        <ActivityIndicator size="small" color={colors.mint} />
-        <AppText variant="bodySm" color="onInkMuted" style={styles.stateText}>
-          Loading today's attendance...
-        </AppText>
+      <AppCard variant="hero" padding="xl" style={{ gap: spacing.md }}>
+        <Skeleton width="42%" height={14} dark />
+        <Skeleton width="72%" height={22} dark />
+        <View style={{ flexDirection: "row", gap: spacing.md }}>
+          <Skeleton width="46%" height={40} dark />
+          <Skeleton width="46%" height={40} dark />
+        </View>
+        <Skeleton width="100%" height={44} borderRadius={12} dark />
       </AppCard>
     );
   }

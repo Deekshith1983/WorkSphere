@@ -232,8 +232,8 @@ export const reportRepository = {
 
       const attRow = getStatement(
         `SELECT
-           COALESCE(SUM(CASE WHEN a.check_in_time IS NOT NULL AND a.check_out_time IS NOT NULL THEN 1 ELSE 0 END), 0) AS present,
-           COALESCE(SUM(CASE WHEN a.check_in_time IS NOT NULL AND a.check_out_time IS NULL THEN 1 ELSE 0 END), 0) AS incomplete,
+           COALESCE(SUM(CASE WHEN a.check_in_time IS NOT NULL THEN 1 ELSE 0 END), 0) AS present,
+           0 AS incomplete,
            COALESCE(SUM(CASE WHEN a.is_late = 1 THEN 1 ELSE 0 END), 0) AS late,
            ROUND(COALESCE(SUM(
              CASE

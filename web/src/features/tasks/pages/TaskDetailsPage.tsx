@@ -111,6 +111,8 @@ export function TaskDetailsPage() {
       <PageHeader
         title={task.title}
         description={`#TSK-${task.id} · Due ${new Date(task.due_at).toLocaleString()}`}
+        backTo="/tasks"
+        backLabel="Back to Tasks"
         breadcrumbs={[
           { label: "Admin", to: "/dashboard" },
           { label: "Tasks", to: "/tasks" },

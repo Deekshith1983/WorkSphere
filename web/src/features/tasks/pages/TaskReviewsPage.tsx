@@ -1,10 +1,7 @@
 import { useMemo, useState } from "react";
-import toast from "react-hot-toast";
 import { ClipboardCheck, UserCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-import { Alert } from "../../../components/feedback/Feedback";
-import { Modal } from "../../../components/feedback/Modal";
 import { SearchInput, Select } from "../../../components/forms/FormControls";
 import { PageHeader } from "../../../components/navigation/PageHeader";
 import {
@@ -22,7 +19,7 @@ import { Button } from "../../../components/ui/Button";
 import { Tabs } from "../../../components/ui/Tabs";
 import { isApiError } from "../../../services/apiError";
 import { useEmployeesList } from "../../employees/hooks/useEmployees";
-import { useAssignTask, useTasksList } from "../hooks/useTasks";
+import { useTasksList } from "../hooks/useTasks";
 import type { TaskItem, TaskPriority } from "../types/task.types";
 import styles from "./TaskReviewsPage.module.css";
 
@@ -35,10 +32,6 @@ export function TaskReviewsPage() {
   const [search, setSearch] = useState("");
   const [priority, setPriority] = useState("");
   const [assignedTo, setAssignedTo] = useState("");
-
-  const [reassignTarget, setReassignTarget] = useState<TaskItem | null>(null);
-  const [newAssigneeId, setNewAssigneeId] = useState("");
-  const [reassignError, setReassignError] = useState<string | null>(null);
 
   const submittedQuery = useTasksList({
     status: "submitted",
@@ -54,7 +47,6 @@ export function TaskReviewsPage() {
     limit: 100,
     sort_by: "name",
   });
-  const assignMutation = useAssignTask();
 
   const submittedItems = submittedQuery.data?.data.items ?? [];
 
@@ -150,33 +142,6 @@ export function TaskReviewsPage() {
         ),
     },
   ];
-
-  const handleReassign = async () => {
-    if (!reassignTarget || !newAssigneeId) {
-      setReassignError("Please select an active employee.");
-      return;
-    }
-    setReassignError(null);
-    try {
-      await assignMutation.mutateAsync({
-        id: reassignTarget.id,
-        assignedTo: Number(newAssigneeId),
-        note: "Reassigned after approved rejection",
-      });
-      toast.success("Task reassigned successfully.");
-      setReassignTarget(null);
-      setNewAssigneeId("");
-    } catch (err) {
-      setReassignError(
-        isApiError(err) ? err.message : "Unable to reassign task."
-      );
-    }
-  };
-
-  const employeeOptions = (employeesQuery.data?.data.items ?? []).map((e) => ({
-    value: String(e.id),
-    label: `${e.name} (${e.employee_code ?? `#${e.id}`})`,
-  }));
 
   return (
     <div className={styles.page}>
@@ -325,13 +290,9 @@ export function TaskReviewsPage() {
                   variant="outline"
                   size="sm"
                   leftIcon={<UserCheck size={14} />}
-                  onClick={() => {
-                    setReassignTarget(t);
-                    setNewAssigneeId("");
-                    setReassignError(null);
-                  }}
+                  onClick={() => navigate(`/task-reviews/${t.id}`)}
                 >
-                  Reassign
+                  Assign task
                 </Button>
               )}
             </div>
@@ -339,46 +300,6 @@ export function TaskReviewsPage() {
         />
       )}
 
-      <Modal
-        open={Boolean(reassignTarget)}
-        onClose={() => setReassignTarget(null)}
-        title="Reassign Task"
-        description={
-          reassignTarget
-            ? `Assign "${reassignTarget.title}" to another eligible employee. Rejection history is preserved.`
-            : undefined
-        }
-        size="sm"
-        footer={
-          <>
-            <Button
-              variant="outline"
-              onClick={() => setReassignTarget(null)}
-              disabled={assignMutation.isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              loading={assignMutation.isPending}
-              onClick={() => void handleReassign()}
-            >
-              Reassign
-            </Button>
-          </>
-        }
-      >
-        <div style={{ display: "grid", gap: "var(--space-3)" }}>
-          {reassignError && <Alert tone="error">{reassignError}</Alert>}
-          <Select
-            label="Select employee"
-            required
-            placeholder="Choose active employee"
-            value={newAssigneeId}
-            onChange={(e) => setNewAssigneeId(e.target.value)}
-            options={employeeOptions}
-          />
-        </div>
-      </Modal>
     </div>
   );
 }

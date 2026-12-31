@@ -11,6 +11,7 @@ import { LoginPage } from "../features/auth/pages/LoginPage";
 import { PasswordChangedPage } from "../features/auth/pages/PasswordChangedPage";
 import { ResetLinkSentPage } from "../features/auth/pages/ResetLinkSentPage";
 import { ResetPasswordPage } from "../features/auth/pages/ResetPasswordPage";
+import { AttendancePage } from "../features/attendance/pages/AttendancePage";
 import { DashboardPage } from "../features/dashboard/pages/DashboardPage";
 import { EmployeeDetailsPage } from "../features/employees/pages/EmployeeDetailsPage";
 import { EmployeesPage } from "../features/employees/pages/EmployeesPage";
@@ -74,12 +75,17 @@ export const router = createBrowserRouter([
             path: "task-reviews/:id",
             element: <TaskReviewDetailPage />,
           },
+          {
+            path: "attendance",
+            element: <AttendancePage />,
+          },
           ...ALL_ADMIN_NAV_ITEMS.filter(
             (i) =>
               i.key !== "dashboard" &&
               i.key !== "employees" &&
               i.key !== "tasks" &&
-              i.key !== "task-reviews"
+              i.key !== "task-reviews" &&
+              i.key !== "attendance"
           ).map(
             (item) => ({
               path: item.path.slice(1),
