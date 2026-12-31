@@ -9,6 +9,7 @@ import {
   forgotPasswordSchema,
   loginSchema,
   resetPasswordSchema,
+  updateMeSchema,
 } from "../validators/auth.validator";
 
 const router = Router();
@@ -29,6 +30,13 @@ router.post(
 router.post("/logout", authenticateAllowPasswordChange, authController.logout);
 
 router.get("/me", authenticateAllowPasswordChange, authController.me);
+
+router.put(
+  "/me",
+  authenticateAllowPasswordChange,
+  validateRequest({ body: updateMeSchema }),
+  authController.updateMe
+);
 
 router.post(
   "/change-password",

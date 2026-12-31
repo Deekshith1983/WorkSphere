@@ -56,7 +56,28 @@ export const resetPasswordSchema = z.object({
   new_password: strongPasswordSchema,
 });
 
+export const updateMeSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, "Name must be at least 2 characters.")
+      .max(120, "Name must be at most 120 characters.")
+      .optional(),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^\d{10}$/, "Phone number must be exactly 10 digits.")
+      .nullable()
+      .optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Provide at least one permitted field (name or phone) to update.",
+  });
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type UpdateMeInput = z.infer<typeof updateMeSchema>;

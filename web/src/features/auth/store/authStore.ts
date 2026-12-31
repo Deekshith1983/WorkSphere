@@ -23,6 +23,7 @@ interface AuthState {
     rememberMe: boolean
   ) => Promise<boolean>;
   logout: () => Promise<void>;
+  updateUser: (user: AuthUser) => void;
   clearError: () => void;
   handleUnauthorized: (message?: string) => void;
 }
@@ -138,6 +139,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
     }
   },
+
+  updateUser: (user) => set({ user }),
 
   clearError: () => set({ error: null }),
 

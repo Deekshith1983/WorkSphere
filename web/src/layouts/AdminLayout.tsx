@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
-import toast from "react-hot-toast";
-import { Bell, LogOut, Menu, X } from "lucide-react";
+import { LogOut, Menu, X } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { Avatar } from "../components/ui/Avatar";
 import { ALL_ADMIN_NAV_ITEMS, findNavItemByPath } from "../config/navigation";
 import { useAuthStore } from "../features/auth/store/authStore";
+import { NotificationBellPopover } from "../features/notifications/components/NotificationBellPopover";
 import styles from "./AdminLayout.module.css";
 
 export function AdminLayout() {
@@ -145,17 +145,7 @@ export function AdminLayout() {
           </div>
 
           <div className={styles.topbarRight}>
-            <button
-              type="button"
-              className={styles.iconBtn}
-              aria-label="Notifications"
-              onClick={() =>
-                toast("Notifications panel will be connected in the next step.")
-              }
-            >
-              <Bell size={17} />
-              <span className={styles.unreadDot} aria-hidden="true" />
-            </button>
+            <NotificationBellPopover />
           </div>
         </header>
 

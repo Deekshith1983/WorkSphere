@@ -18,6 +18,7 @@ import type {
   ForgotPasswordInput,
   LoginInput,
   ResetPasswordInput,
+  UpdateMeInput,
 } from "../validators/auth.validator";
 
 export interface LoginResult {
@@ -124,6 +125,21 @@ export const authService = {
       throw AppError.notFound("User account not found.", "USER_NOT_FOUND");
     }
     return sanitizeUser(user);
+  },
+
+  updateProfile(userId: number, input: UpdateMeInput): SafeUser {
+    const user = userRepository.findById(userId);
+    if (!user) {
+      throw AppError.notFound("User account not found.", "USER_NOT_FOUND");
+    }
+
+    const updates: { name?: string; phone?: string | null } = {};
+    if (input.name !== undefined) updates.name = input.name;
+    if (input.phone !== undefined) updates.phone = input.phone;
+
+    userRepository.updateById(userId, updates);
+    const updated = userRepository.findById(userId)!;
+    return sanitizeUser(updated);
   },
 
   async changePassword(

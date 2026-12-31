@@ -8,6 +8,7 @@ import type {
   ForgotPasswordInput,
   LoginInput,
   ResetPasswordInput,
+  UpdateMeInput,
 } from "../validators/auth.validator";
 
 export const authController = {
@@ -24,6 +25,14 @@ export const authController = {
   me: asyncHandler(async (req: Request, res: Response) => {
     const profile = authService.getProfile(req.user!.id);
     sendSuccess(res, profile, "Profile retrieved successfully.");
+  }),
+
+  updateMe: asyncHandler(async (req: Request, res: Response) => {
+    const profile = authService.updateProfile(
+      req.user!.id,
+      req.body as UpdateMeInput
+    );
+    sendSuccess(res, profile, "Profile updated successfully.");
   }),
 
   changePassword: asyncHandler(async (req: Request, res: Response) => {

@@ -18,6 +18,9 @@ import { EmployeeDetailsPage } from "../features/employees/pages/EmployeeDetails
 import { EmployeesPage } from "../features/employees/pages/EmployeesPage";
 import { IssueDetailsPage } from "../features/issues/pages/IssueDetailsPage";
 import { IssuesPage } from "../features/issues/pages/IssuesPage";
+import { NotificationsPage } from "../features/notifications/pages/NotificationsPage";
+import { ReportsPage } from "../features/reports/pages/ReportsPage";
+import { SettingsPage } from "../features/settings/pages/SettingsPage";
 import { TaskDetailsPage } from "../features/tasks/pages/TaskDetailsPage";
 import { TaskReviewDetailPage } from "../features/tasks/pages/TaskReviewDetailPage";
 import { TaskReviewsPage } from "../features/tasks/pages/TaskReviewsPage";
@@ -94,6 +97,18 @@ export const router = createBrowserRouter([
             path: "announcements",
             element: <AnnouncementsPage />,
           },
+          {
+            path: "reports",
+            element: <ReportsPage />,
+          },
+          {
+            path: "notifications",
+            element: <NotificationsPage />,
+          },
+          {
+            path: "settings",
+            element: <SettingsPage />,
+          },
           ...ALL_ADMIN_NAV_ITEMS.filter(
             (i) =>
               i.key !== "dashboard" &&
@@ -102,7 +117,9 @@ export const router = createBrowserRouter([
               i.key !== "task-reviews" &&
               i.key !== "attendance" &&
               i.key !== "issues" &&
-              i.key !== "announcements"
+              i.key !== "announcements" &&
+              i.key !== "reports" &&
+              i.key !== "settings"
           ).map(
             (item) => ({
               path: item.path.slice(1),

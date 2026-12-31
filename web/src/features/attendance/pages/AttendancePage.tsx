@@ -31,7 +31,6 @@ import {
 } from "../../../components/table/DataTable";
 import { Avatar } from "../../../components/ui/Avatar";
 import {
-  Badge,
   StatusBadge,
   type AttendanceStatus,
 } from "../../../components/ui/Badge";
@@ -241,12 +240,7 @@ export function AttendancePage() {
       key: "status",
       header: "Status",
       render: (r) => (
-        <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
-          <StatusBadge
-            status={r.status.toLowerCase() as AttendanceStatus}
-          />
-          {r.is_late && <Badge label="Late" tone="warning" />}
-        </span>
+        <StatusBadge status={r.status.toLowerCase() as AttendanceStatus} />
       ),
     },
   ];
